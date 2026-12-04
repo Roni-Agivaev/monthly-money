@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cut, subs } from '../../src/insights/cut';
 import { prepMonth } from '../../src/insights/prep';
-import { sampleTx } from '../helpers/tx';
+import { sampleTx, tx } from '../helpers/tx';
 
 const md = () => prepMonth(sampleTx(), new Map());
 
@@ -10,11 +10,28 @@ describe('cut', () => {
     const items = cut(md());
     expect(items.map((c) => [c.kind, c.label, c.total])).toEqual([
       ['Big one-off', 'Gym', 420],
-      ['Recurring', 'Subscriptions to review', 169.9],
       ['Habit', 'Eating out', 100],
       ['Habit', 'Shop', 100],
+      ['Subscriptions', 'Your subscriptions', 69.9],
     ]);
-    expect(items[2].detail).toBe('2 times · biggest: Bar ₪60');
+  });
+  it('gives structured details, with names and amounts kept apart from text', () => {
+    const [gym, eat, shop, mine] = cut(md());
+    expect(gym.detail).toEqual([{ name: 'Leisure & sport' }, { text: ' · ' }, { text: '3 Nov' }]);
+    expect(eat.detail).toEqual([{ text: '2 times · biggest: ' }, { name: 'Bar' }, { text: ' ' }, { amount: 60 }]);
+    expect(shop.detail).toEqual([{ text: '2 visits, ' }, { amount: 50 }, { text: ' each on average' }]);
+    expect(mine.detail).toEqual([{ name: 'NETFLIX.COM SOMECITY XX' }, { text: ' ' }, { amount: 69.9 }]);
+  });
+  it('never counts bills as subscriptions to review, and lists at most 3 subscriptions', () => {
+    const extra = ['A', 'B', 'C', 'D'].map((m, i) => tx({ date: '2026-11-0' + (i + 2), merchant: m + ' netflix', category: 'Telecom', amount_ils: 10 + i }));
+    const mine = cut(prepMonth([...sampleTx(), ...extra], new Map())).find((c) => c.key === 'subscriptions')!;
+    expect(mine.total).toBe(115.9);
+    expect(mine.detail).toEqual([
+      { name: 'NETFLIX.COM SOMECITY XX' }, { text: ' ' }, { amount: 69.9 }, { text: ' · ' },
+      { name: 'D netflix' }, { text: ' ' }, { amount: 13 }, { text: ' · ' },
+      { name: 'C netflix' }, { text: ' ' }, { amount: 12 },
+      { text: ' · +2 more' },
+    ]);
   });
 });
 

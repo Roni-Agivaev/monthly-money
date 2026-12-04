@@ -27,3 +27,14 @@ export const ESSENTIALS: readonly string[] = [
 export function translateCategory(he: string): string | null {
   return CATEGORY_TABLE[he.replace(/\s+/g, ' ').trim()] ?? null;
 }
+
+export const TX_TYPES: Record<string, string> = {
+  'רגילה': 'Regular',
+  'הוראת קבע': 'Standing order',
+  'תשלומים': 'Installments',
+  'חיוב חודשי': 'Monthly charge',
+  'חיוב עסקות מיידי': 'Immediate charge',
+  'קרדיט': 'Credit plan',
+};
+
+export const txTypeLabel = (t: string): string => TX_TYPES[t.trim()] ?? t;

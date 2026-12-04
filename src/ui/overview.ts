@@ -1,11 +1,14 @@
 import { daily, split } from '../insights/breakdowns';
-import { cut } from '../insights/cut';
+import { cut, type DetailPart } from '../insights/cut';
 import type { MonthData } from '../insights/prep';
 import { summary } from '../insights/summary';
 import { ils, money, monthLabel, pct } from '../lib/format';
 import { GROUP_COLOR, pulseChart, ringChart } from './charts';
 import { bdiList, chartSlot, h } from './dom';
 import type { State } from './store';
+
+const detailNodes = (parts: DetailPart[]) =>
+  parts.map((p) => ('name' in p ? h('bdi', {}, p.name) : 'amount' in p ? ils(p.amount) : p.text));
 
 const stat = (value: string, label: string) => h('span', {}, h('b', { class: 'num' }, value), ' ', label);
 
@@ -58,7 +61,7 @@ export function renderOverview(_s: State, md: MonthData): HTMLElement {
         h('p', { class: 'kind muted' }, c.kind),
         h('h3', {}, h('bdi', {}, c.label)),
         h('p', { class: 'cut-total num' }, ils(c.total)),
-        h('p', { class: 'muted' }, h('bdi', {}, c.detail)))))
+        h('p', { class: 'muted' }, ...detailNodes(c.detail)))))
       : h('p', { class: 'muted' }, 'Nothing stands out this month.'));
 
   return h('div', { class: 'grid' }, hero, h('div', { class: 'stack' }, pulse, splitCard), pending, cutSection);
