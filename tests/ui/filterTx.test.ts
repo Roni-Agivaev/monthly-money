@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { filterTransactions, type TxFilter } from '../../src/ui/filterTx';
 import { sampleTx } from '../helpers/tx';
 
-const base: TxFilter = { month: '2026-11', category: null, card: null, day: null, merchant: null, query: '', sort: 'date' };
+const base: TxFilter = { month: '2026-11', category: null, card: null, day: null, merchant: null, maxAmount: null, weekday: null, query: '', sort: 'date' };
 
 describe('filterTransactions', () => {
+  it('keeps only charged purchases under the amount limit', () => {
+    const rows = filterTransactions(sampleTx(), { ...base, maxAmount: 50 });
+    expect(rows.map((t) => t.merchant).sort()).toEqual(['Cafe', 'FOODAPP FOODAPP XX', 'Shop', 'Wash', 'Wash']);
+  });
+  it('keeps only one weekday', () => {
+    const rows = filterTransactions(sampleTx(), { ...base, weekday: 0 }); // Sundays: 1st, 15th, 29th
+    expect(rows.map((t) => t.date).sort()).toEqual(['2026-11-01', '2026-11-01', '2026-11-15', '2026-11-29']);
+  });
   it('keeps the chosen month, newest first', () => {
     const rows = filterTransactions(sampleTx(), base);
     expect(rows).toHaveLength(13);

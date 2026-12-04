@@ -4,7 +4,7 @@ import { filterTransactions, groupByDay, pendingIls, pickerValues, type TxFilter
 import { dataSummary, merchantMonthAmount, merchantStats } from '../../src/ui/txStats';
 import { sampleTx, tx } from '../helpers/tx';
 
-const base: TxFilter = { month: '2026-11', category: null, card: null, day: null, merchant: null, query: '', sort: 'date' };
+const base: TxFilter = { month: '2026-11', category: null, card: null, day: null, merchant: null, maxAmount: null, weekday: null, query: '', sort: 'date' };
 
 describe('pickerValues', () => {
   it('sorts unique values and keeps an active value that is not in the month', () => {

@@ -8,6 +8,8 @@ export interface TxFilter {
   card: string | null;
   day: string | null;
   merchant: string | null;
+  maxAmount: number | null;
+  weekday: number | null; // 0 = Sunday
   query: string;
   sort: 'date' | 'amount';
 }
@@ -22,6 +24,8 @@ export function filterTransactions(tx: Transaction[], f: TxFilter): Transaction[
       && (!f.card || t.card === f.card)
       && (!f.day || t.date === f.day)
       && (!f.merchant || t.merchant === f.merchant)
+      && (f.maxAmount === null || (t.status === 'charged' && t.amount_ils !== null && t.amount_ils > 0 && t.amount_ils < f.maxAmount))
+      && (f.weekday === null || new Date(`${t.date}T00:00:00Z`).getUTCDay() === f.weekday)
       && (!q || t.merchant.toLowerCase().includes(q)))
     .sort((a, b) => (f.sort === 'amount' ? size(b) - size(a) : b.date.localeCompare(a.date)) || a.id.localeCompare(b.id));
 }

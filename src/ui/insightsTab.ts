@@ -29,7 +29,7 @@ const paren = (v: number) => h('span', { class: 'nowrap' }, `(${signed(v)})`);
 
 /** Open Transactions with exactly one drill-down filter on. */
 function drill(patch: { category?: string; day?: string }): void {
-  setState({ category: null, card: null, day: null, merchant: null, query: '', ...patch, tab: 'transactions' });
+  setState({ category: null, card: null, day: null, merchant: null, maxAmount: null, weekday: null, query: '', ...patch, tab: 'transactions' });
 }
 
 const dot = (g: Group) => h('i', { class: 'dot', style: `background:${GROUP_COLOR[g]}` });

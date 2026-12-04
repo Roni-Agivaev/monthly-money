@@ -13,7 +13,8 @@ import { setState, type State } from './store';
 const weekdayLabel = d3.utcFormat('%a %-d %b');
 const at = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const plural = (n: number, word: string) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
-const CLEARED: Partial<State> = { category: null, card: null, day: null, merchant: null, query: '' };
+const CLEARED: Partial<State> = { category: null, card: null, day: null, merchant: null, maxAmount: null, weekday: null, query: '' };
+const WEEKDAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
 /** Keeps sticky day headers just under the sticky app header, whatever its wrapped height. */
 let topWatch: ResizeObserver | null = null;
@@ -41,6 +42,8 @@ function chips(s: State): HTMLElement | null {
   if (s.merchant) list.push(chip(s.merchant, [h('bdi', {}, s.merchant)], { merchant: null }));
   if (s.category) list.push(chip(s.category, [h('bdi', {}, s.category)], { category: null }));
   if (s.day) list.push(chip(dayLabel(s.day), [calendar(), weekdayLabel(at(s.day))], { day: null }));
+  if (s.weekday !== null) list.push(chip(WEEKDAYS[s.weekday], [calendar(), WEEKDAYS[s.weekday]], { weekday: null }));
+  if (s.maxAmount !== null) list.push(chip(`under ${ils(s.maxAmount)}`, [`under ${ils(s.maxAmount)}`], { maxAmount: null }));
   if (s.card) list.push(chip(`card ${s.card}`, [`•••• ${s.card}`], { card: null }));
   if (s.query.trim()) list.push(chip(`search ${s.query.trim()}`, [h('span', {}, '“', h('bdi', {}, s.query.trim()), '”')], { query: '' }));
   if (!list.length) return null;
@@ -97,7 +100,8 @@ const pairedIds = (s: State): Set<string> =>
 export function renderTransactions(s: State, md: MonthData): HTMLElement {
   queueMicrotask(watchHeader);
   const monthTx = s.tx.filter((t) => t.month === md.month);
-  const rows = filterTransactions(s.tx, { month: md.month, category: s.category, card: s.card, day: s.day, merchant: s.merchant, query: s.query, sort: s.sort });
+  const rows = filterTransactions(s.tx, { month: md.month, category: s.category, card: s.card, day: s.day, merchant: s.merchant,
+    maxAmount: s.maxAmount, weekday: s.weekday, query: s.query, sort: s.sort });
   const cards = new Set(monthTx.map((t) => t.card));
   const ctx: RowCtx = { s, est: pendingIls(s.tx, md), showCard: cards.size > 1 && !s.card, showDate: s.sort !== 'date' };
 

@@ -51,7 +51,7 @@ function rangeStrip(t: Typical, total: number, partial: boolean): HTMLElement {
 }
 
 function drill(c: CutItem): void {
-  const reset = { category: null, card: null, day: null, merchant: null, query: '' };
+  const reset = { category: null, card: null, day: null, merchant: null, maxAmount: null, weekday: null, query: '' };
   if (c.kind === 'Subscriptions') {
     setState({ ...reset, tab: 'insights' });
     document.getElementById('recurring')?.scrollIntoView({ block: 'start' });
