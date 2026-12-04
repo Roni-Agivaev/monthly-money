@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping the database API
-        run: curl -fsS "$URL/rest/v1/transactions?select=id&limit=1" -H "apikey: $KEY" -o /dev/null
+        run: |
+          curl -fsS "$URL/rest/v1/transactions?select=id&limit=1" -H "apikey: $KEY" -o /dev/null
         env:
           URL: ${{ secrets.SUPABASE_URL }}
           KEY: ${{ secrets.SUPABASE_ANON_KEY }}
