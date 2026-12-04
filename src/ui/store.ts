@@ -9,6 +9,8 @@ export interface State {
   tab: Tab;
   category: string | null;
   card: string | null;
+  day: string | null; // YYYY-MM-DD drill-down
+  merchant: string | null; // exact merchant drill-down
   query: string;
   sort: 'date' | 'amount';
   loading: boolean;
@@ -17,7 +19,7 @@ export interface State {
 
 const initial = (): State => ({
   tx: [], rules: new Map(), month: null, tab: 'overview', category: null, card: null,
-  query: '', sort: 'date', loading: false, error: null,
+  day: null, merchant: null, query: '', sort: 'date', loading: false, error: null,
 });
 
 let state = initial();

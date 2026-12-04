@@ -11,3 +11,15 @@ describe('store epoch', () => {
     expect(getState().loading).toBe(false);
   });
 });
+
+describe('drill-down filters', () => {
+  it('start empty and reset with the rest of the state', () => {
+    resetState();
+    expect(getState().day).toBeNull();
+    expect(getState().merchant).toBeNull();
+    setState({ day: '2026-11-15', merchant: 'Cafe' });
+    expect(getState()).toMatchObject({ day: '2026-11-15', merchant: 'Cafe' });
+    resetState();
+    expect(getState()).toMatchObject({ day: null, merchant: null });
+  });
+});

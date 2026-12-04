@@ -15,7 +15,7 @@ function picker(label: string, all: string, values: string[], current: string | 
 
 export function renderTransactions(s: State, md: MonthData): HTMLElement {
   const monthTx = s.tx.filter((t) => t.month === md.month);
-  const rows = filterTransactions(s.tx, { month: md.month, category: s.category, card: s.card, query: s.query, sort: s.sort });
+  const rows = filterTransactions(s.tx, { month: md.month, category: s.category, card: s.card, day: s.day, merchant: s.merchant, query: s.query, sort: s.sort });
   const total = rows.filter((t) => t.status !== 'pending').reduce((a, t) => a + (t.amount_ils ?? 0), 0);
 
   const tools = h('div', { class: 'tools' },
@@ -25,8 +25,8 @@ export function renderTransactions(s: State, md: MonthData): HTMLElement {
     picker('Card', 'All cards', [...new Set(monthTx.map((t) => t.card))].sort(), s.card, (v) => setState({ card: v }), (c) => `•••• ${c}`),
     h('button', { type: 'button', class: 'btn', onclick: () => setState({ sort: s.sort === 'date' ? 'amount' : 'date' }) },
       s.sort === 'date' ? 'Sort: newest' : 'Sort: biggest'),
-    s.category || s.card || s.query
-      ? h('button', { type: 'button', class: 'btn', onclick: () => setState({ category: null, card: null, query: '' }) }, 'Clear filters')
+    s.category || s.card || s.day || s.merchant || s.query
+      ? h('button', { type: 'button', class: 'btn', onclick: () => setState({ category: null, card: null, day: null, merchant: null, query: '' }) }, 'Clear filters')
       : null);
 
   const list = h('ul', { class: 'txlist' }, ...rows.map((t) => h('li', {},
