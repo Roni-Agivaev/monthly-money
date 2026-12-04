@@ -1,0 +1,69 @@
+/* Overview: target, worth it, habits, small buys, weekdays */
+.home-cols { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1024px) { .home-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.home-cols .card > p, .target p { margin: 0 0 10px; }
+
+/* Target */
+.target h2 { margin-bottom: 6px; }
+.t-why { max-width: 56ch; }
+.t-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 4px; }
+.t-own { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.t-own .field { width: 9ch; min-width: 9ch; text-align: right; }
+.t-row { display: flex; align-items: center; gap: 20px; }
+.t-ring-box { position: relative; width: 96px; height: 96px; flex: none; display: grid; place-items: center; }
+.t-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.t-track { fill: none; stroke: color-mix(in srgb, var(--violet) 14%, transparent); stroke-width: 9; }
+.t-fill { fill: none; stroke: var(--violet); stroke-width: 9; stroke-linecap: round; transition: stroke-dasharray .5s ease-out; }
+.t-ring.over .t-fill { stroke: var(--bad); }
+.t-pct { font-weight: 700; font-size: 17px; }
+.t-text h2 { font-size: 15px; color: var(--muted); font-weight: 500; margin: 0 0 2px; }
+.t-text .t-main { font-size: clamp(18px, 5.4vw, 22px); margin: 0; white-space: nowrap; }
+.t-text .t-main b { font-weight: 700; }
+.t-text .t-sub { margin: 2px 0 0; }
+.t-text .linkish { margin-top: 4px; margin-left: -6px; }
+
+/* Worth it? */
+.worth-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; }
+.worth-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px;
+  padding: 10px 0; border-top: 1px solid var(--line); transition: opacity .16s ease-out, transform .16s ease-out; }
+.worth-row:first-child { border-top: 0; }
+.worth-row.leaving { opacity: 0; transform: translateX(24px); }
+.worth-what { display: flex; flex-direction: column; min-width: 0; }
+.worth-name { font-weight: 600; overflow-wrap: anywhere; align-self: flex-start; }
+.worth-btns { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.worth-row .worth-btn { padding: 7px 12px; }
+.worth-btn.yes { color: color-mix(in srgb, var(--ok) 85%, var(--fg)); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.worth-btn.no { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.worth-btn[aria-pressed="true"].yes { background: color-mix(in srgb, var(--ok) 12%, transparent); font-weight: 600; }
+.worth-btn[aria-pressed="true"].no { background: color-mix(in srgb, var(--bad) 10%, transparent); font-weight: 600; }
+.worth-tally { margin: 6px 0 0; }
+.worth-detail { margin-top: 16px; }
+.worth-detail h3 { margin-bottom: 8px; }
+
+/* Habits */
+.habit-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.habit { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; cursor: pointer;
+  background: transparent; border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; min-height: 44px; }
+.habit:hover { border-color: color-mix(in srgb, var(--violet) 40%, var(--line)); }
+.habit-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.habit-name { font-weight: 600; overflow-wrap: anywhere; }
+.habit-top b { white-space: nowrap; }
+.habit-save { color: color-mix(in srgb, var(--ok) 85%, var(--fg)); }
+
+/* Small buys */
+.small-big { font-size: 17px; }
+.small-big b { font-size: 22px; }
+
+/* Weekdays */
+.wd-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.wd { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 2px;
+  border: 1px solid var(--line); border-radius: 12px; cursor: pointer; color: var(--fg);
+  background: color-mix(in srgb, var(--violet) calc(var(--a) * 34%), var(--card)); }
+.wd:hover { border-color: color-mix(in srgb, var(--violet) 50%, var(--line)); }
+.wd.busiest { border: 2px solid var(--violet-text); }
+.wd-l { font-weight: 600; font-size: 14px; }
+.wd-v { font-size: 11px; color: var(--fg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .worth-row, .t-fill { transition: none; }
+}

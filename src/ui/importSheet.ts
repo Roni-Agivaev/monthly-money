@@ -25,7 +25,7 @@ async function parse(file: File): Promise<NormalizeResult | null> {
 }
 
 async function endExpiredSession(e: AuthExpiredError): Promise<void> {
-  setSignInNotice(e.message);
+  setSignInNotice(`${e.message.replace(/\.$/, '')}, then add the file again.`);
   try {
     await signOut('local');
   } catch {

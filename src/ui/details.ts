@@ -10,6 +10,7 @@ import { h, showDialog } from './dom';
 import { pendingIls } from './filterTx';
 import { close, sparkle } from './icons';
 import { getState } from './store';
+import { worthDetails } from './worthCard';
 import { merchantMonthAmount, merchantStats } from './txStats';
 
 const monYear = d3.utcFormat('%b %Y');
@@ -86,6 +87,7 @@ export function openTxDetails(t: Transaction): void {
       t.billing_date ? row('Billed', dayLabel(t.billing_date)) : null,
       t.notes ? row('Notes', h('bdi', {}, t.notes)) : null),
     statsBlock(t),
+    t.status === 'charged' ? worthDetails(t.id, () => getState().ratings) : null,
     h('div', { class: 'subtoggle' },
       h('label', { class: 'toggle', for: 'sub-toggle' }, box, h('span', {}, 'Subscription', h('span', { class: 'muted' }, ' · every charge from this business'))),
       impact),

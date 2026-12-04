@@ -1,3 +1,4 @@
+import './home.css';
 import * as d3 from 'd3';
 import { split } from '../insights/breakdowns';
 import { records } from '../insights/calendar';
@@ -10,7 +11,10 @@ import { dayLabel, ils, money, monthLabel, pct } from '../lib/format';
 import { GROUP_COLOR, paceChart, ringChart } from './charts';
 import { bdiList, chartSlot, h } from './dom';
 import { arrowDown, arrowUp, info, trophy } from './icons';
+import { habitsCard, smallCard, weekdaysCard } from './habitCards';
 import { setState, type State } from './store';
+import { targetCard } from './targetCard';
+import { worthCard } from './worthCard';
 
 const EATING_OUT = 'Restaurants & cafés';
 const monthName = d3.utcFormat('%B');
@@ -180,5 +184,8 @@ export function renderOverview(st: State, md: MonthData): HTMLElement {
         h('span', { class: 'cut-detail muted' }, ...detailNodes(c.detail)))))
       : h('p', { class: 'muted' }, 'Nothing stands out this month.'));
 
-  return h('div', { class: 'overview' }, hero, recordRow, h('div', { class: 'ov-cols' }, paceCard, splitCard), pending, cutSection);
+  const extras = [worthCard(st, md), habitsCard(md), smallCard(md), weekdaysCard(st, md)].filter((c): c is HTMLElement => c !== null);
+  return h('div', { class: 'overview' }, hero, recordRow, targetCard(st, month, s.total, fresh),
+    h('div', { class: 'ov-cols' }, paceCard, splitCard), pending, cutSection,
+    extras.length ? h('div', { class: 'home-cols' }, ...extras) : null);
 }

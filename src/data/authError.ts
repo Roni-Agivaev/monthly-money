@@ -2,7 +2,7 @@ import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
 export class AuthExpiredError extends Error {
   constructor() {
-    super('Your session expired — sign in again, then add the file again.');
+    super('Your session expired — sign in again.');
     this.name = 'AuthExpiredError';
   }
 }
