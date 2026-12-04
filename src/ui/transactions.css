@@ -83,11 +83,14 @@
 .st-block:first-of-type { border-top: 0; margin-top: 8px; padding-top: 0; }
 .st-block h3 { margin: 0 0 4px; }
 .st-block > p { margin: 0 0 10px; }
-.st-block .btn { min-height: 44px; }
-.settings-subs { margin-top: 6px; }
+.subs { list-style: none; margin: 0; padding: 0; }
+.subs li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
+.subs li:first-child { border-top: 0; }
+.settings-subs { margin-top: 2px; }
 .settings-subs li { grid-template-columns: minmax(0, 1fr) auto auto; }
 .settings-subs .n { overflow-wrap: anywhere; text-align: left; }
-.settings-subs .btn { min-height: 44px; white-space: nowrap; }
+.settings-subs .btn { white-space: nowrap; }
+.st-group h4 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 10px 0 0; }
 .sub-status { font-size: 13px; color: var(--muted); }
 .sub-status:empty { display: none; }
 .settings-subs li.removed .n { color: var(--muted); text-decoration: line-through; }

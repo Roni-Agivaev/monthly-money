@@ -2,25 +2,27 @@ import './insights.css';
 import * as d3 from 'd3';
 import { isUnmappedCategory } from '../domain/classify';
 import { byCategory } from '../insights/breakdowns';
-import { calendar, records, type CalDay, type RecordItem } from '../insights/calendar';
+import { records, type RecordItem } from '../insights/calendar';
 import type { MonthData } from '../insights/prep';
 import { installments, installmentsAhead, recurring, type RecurringItem } from '../insights/recurring';
-import { basketMovers, categoryTrends, freshness, monthTotals, topMovers, typical } from '../insights/stats';
+import { basketMovers, categoryTrends, freshness, median, monthTotals, topMovers } from '../insights/stats';
 import { summary } from '../insights/summary';
-import { dayLabel, ils, pct } from '../lib/format';
+import { ils, pct } from '../lib/format';
 import type { Group } from '../types';
-import { GROUP_COLOR, installmentSteps, monthBars, trendSpark } from './charts';
+import { GROUP_COLOR } from './charts';
 import { chartSlot, h } from './dom';
-import { arrowDown, arrowUp, flame, sparkle, trophy } from './icons';
+import { installmentSteps, monthBars, trendSpark } from './insightCharts';
+import { arrowDown, arrowUp, sparkle, trophy } from './icons';
+import { spendingCalendar } from './spendingCalendar';
 import { setState, type State } from './store';
 
 const GROUP_LABEL: [Group, string][] = [['Optional', 'Optional'], ['Recurring', 'Recurring'], ['Essentials', 'Essentials']];
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const monthYear = d3.utcFormat('%b %Y');
 const monthName = d3.utcFormat('%B');
+const monthShort = d3.utcFormat('%b');
 const shortMY = (month: string) => monthYear(new Date(month + '-01T00:00:00Z'));
 const nameOf = (month: string) => monthName(new Date(month + '-01T00:00:00Z'));
+const shortOf = (month: string) => monthShort(new Date(month + '-01T00:00:00Z'));
 const signed = (v: number) => `${v < 0 ? '−' : '+'}${ils(Math.abs(v))}`;
 /** A signed amount in brackets that never breaks across lines. */
 const paren = (v: number) => h('span', { class: 'nowrap' }, `(${signed(v)})`);
@@ -36,9 +38,9 @@ function section(id: string, title: string, cls: string, ...kids: (Node | string
   return h('section', { class: `${cls} ins-${id}`, id }, h('h2', {}, title), ...kids);
 }
 
-/** Arrow icon + signed amount, coloured bad when up and ok when down. */
+/** Arrow icon + signed amount ("+₪50"), coloured bad when up and ok when down; it reads right without the icon. */
 function delta(v: number): HTMLElement {
-  return h('span', { class: `ins-delta ${v > 0 ? 'up' : 'down'}` }, v > 0 ? arrowUp() : arrowDown(), ils(Math.abs(v)));
+  return h('span', { class: `ins-delta ${v > 0 ? 'up' : 'down'}` }, v > 0 ? arrowUp() : arrowDown(), signed(v));
 }
 
 // 1. Plot twists
@@ -66,7 +68,7 @@ function plotTwists(st: State, md: MonthData, month: string, partial: boolean, l
 }
 
 // 2. More trips or bigger baskets?
-function baskets(md: MonthData, partial: boolean): HTMLElement | null {
+function baskets(md: MonthData, partial: boolean, lastDay: number): HTMLElement | null {
   const rows = basketMovers(md);
   if (!rows.length || !md.prevMonth) return null;
   const scale = Math.max(...rows.map((r) => Math.max(Math.max(0, r.fromVisits) + Math.max(0, r.fromBasket), Math.max(0, -r.fromVisits) + Math.max(0, -r.fromBasket))));
@@ -99,7 +101,9 @@ function baskets(md: MonthData, partial: boolean): HTMLElement | null {
     return h('span', { class: 'diverge vb', 'aria-hidden': 'true' }, ...side(1), ...side(-1));
   };
   return section('baskets', 'More trips or bigger baskets?', 'card',
-    h('p', { class: 'muted ins-intro' }, `${partial ? 'This month so far' : 'This month'} against ${nameOf(md.prevMonth)}.`),
+    h('p', { class: 'muted ins-intro' }, partial
+      ? `Your first ${lastDay} days against the same days of ${nameOf(md.prevMonth)}.`
+      : `This month against ${nameOf(md.prevMonth)}.`),
     h('ul', { class: 'legend-inline', 'aria-hidden': 'true' },
       h('li', {}, h('i', { class: 'vb-key trips' }), 'More or fewer trips'),
       h('li', {}, h('i', { class: 'vb-key basket' }), 'Basket size')),
@@ -111,12 +115,15 @@ function baskets(md: MonthData, partial: boolean): HTMLElement | null {
 }
 
 // 3. Categories
-function categories(st: State, md: MonthData, month: string): HTMLElement {
+function categories(st: State, md: MonthData, month: string, partial: boolean): HTMLElement {
   const cats = byCategory(md);
   const trends = categoryTrends(st.tx, st.rules);
   const max = Math.max(1, ...cats.map((c) => c.total));
+  // The change is against the previous saved month, cut at the same day while this month fills in.
+  const vs = md.prevMonth ? `vs ${shortOf(md.prevMonth)}${partial ? ' (same days)' : ''}` : null;
   return section('categories', 'Categories', 'card',
-    h('ul', { class: 'legend-inline', 'aria-label': 'Groups' }, ...GROUP_LABEL.map(([g, l]) => h('li', {}, dot(g), l))),
+    h('ul', { class: 'legend-inline', 'aria-label': 'Groups' }, ...GROUP_LABEL.map(([g, l]) => h('li', {}, dot(g), l)),
+      vs ? h('li', { class: 'legend-vs' }, arrowUp(), arrowDown(), vs) : null),
     cats.length ? h('ul', { class: 'ins-list' }, ...cats.map((c) => {
       const trend = trends.get(c.category);
       return h('li', {},
@@ -125,46 +132,13 @@ function categories(st: State, md: MonthData, month: string): HTMLElement {
             isUnmappedCategory({ category: c.category, category_he: '' }) ? h('span', { class: 'badge badge-new' }, sparkle(), 'new category') : null),
           h('span', { class: 'ins-val num' }, h('b', {}, ils(c.total)), h('span', { class: 'muted' }, ` · ${pct(c.share)}`),
             c.delta !== null && Math.abs(c.delta) >= 1 ? h('span', { class: 'muted' }, ' · ') : null,
-            c.delta !== null && Math.abs(c.delta) >= 1 ? delta(c.delta) : null),
+            c.delta !== null && Math.abs(c.delta) >= 1 ? delta(c.delta) : null,
+            c.delta !== null && Math.abs(c.delta) >= 1 && vs ? h('span', { class: 'sr-only' }, ` ${vs}`) : null),
           h('span', { class: 'cat-marks' },
             h('span', { class: 'track' }, h('span', { class: 'fill', style: `width:${(c.total / max) * 100}%;background:${GROUP_COLOR[c.group]}` })),
             trend && trend.length > 1 ? trendSpark(trend, month, GROUP_COLOR[c.group], c.category) : null),
           h('span', { class: 'cat-who muted' }, ...c.who.flatMap(([m, v], i) => [i ? ' · ' : '', h('bdi', {}, m), ` ${ils(v)}`]))));
     })) : h('p', { class: 'muted' }, 'No spending yet this month.'));
-}
-
-// 4. Spending calendar
-function spendingCalendar(md: MonthData): HTMLElement {
-  const cal = calendar(md);
-  const spent = cal.days.filter((d) => !d.future && d.total > 0).map((d) => d.total);
-  const level = spent.length ? d3.scaleQuantile<number>().domain(spent).range([1, 2, 3, 4]) : () => 1;
-  const lead = cal.days.length ? cal.days[0].weekday : 0;
-
-  const cell = (d: CalDay) => {
-    const name = `${WEEKDAY_NAMES[d.weekday]} ${dayLabel(d.date)}`;
-    if (d.future) return h('span', { class: 'cal-day future', title: `${name}: not here yet` }, h('span', { class: 'cal-n' }, d.day));
-    const lv = d.total > 0 ? level(d.total) : d.count ? 1 : 0;
-    const what = d.count ? `${ils(d.total)}, ${d.count} ${d.count === 1 ? 'purchase' : 'purchases'}` : d.total ? ils(d.total) : 'no card spending';
-    return h('button', { type: 'button', class: `cal-day l${lv}`, 'aria-label': `${name}: ${what}`, onclick: () => drill({ day: d.date }) },
-      h('span', { class: 'cal-n num' }, d.day),
-      d.total > 0 ? h('span', { class: 'cal-amt num' }, ils(d.total)) : null);
-  };
-
-  const chips = [
-    h('li', { class: 'chip' }, h('b', { class: 'num' }, cal.noSpendDays), cal.noSpendDays === 1 ? ' no-card day' : ' no-card days'),
-    cal.longestNoSpend.length ? h('li', { class: 'chip chip-streak' }, flame(), 'Longest streak: ', h('b', { class: 'num' }, `${cal.longestNoSpend.length} ${cal.longestNoSpend.length === 1 ? 'day' : 'days'}`)) : null,
-    h('li', { class: 'chip' }, 'Longest without eating out: ', h('b', { class: 'num' }, `${cal.longestNoEatingOut} ${cal.longestNoEatingOut === 1 ? 'day' : 'days'}`)),
-    cal.busiest ? h('li', { class: 'chip' }, 'Busiest: ', h('b', { class: 'num' }, `${dayLabel(cal.busiest.date)} ${ils(cal.busiest.total)}`)) : null,
-  ];
-
-  return section('calendar', 'Spending calendar', 'card',
-    h('ul', { class: 'chips' }, ...chips),
-    h('div', { class: 'cal' },
-      h('div', { class: 'cal-grid cal-head', 'aria-hidden': 'true' }, ...WEEKDAYS.map((w) => h('span', {}, w))),
-      h('div', { class: 'cal-grid' }, ...Array.from({ length: lead }, () => h('span', { class: 'cal-pad' })), ...cal.days.map(cell))),
-    h('p', { class: 'cal-foot muted' },
-      h('span', {}, 'No-card days only count your cards; cash isn’t here.'),
-      h('span', { class: 'cal-key', 'aria-hidden': 'true' }, 'less', ...[0, 1, 2, 3, 4].map((l) => h('i', { class: `cal-day l${l}` })), 'more')));
 }
 
 // 5. Bills & subscriptions
@@ -223,13 +197,17 @@ function monthOverMonth(st: State, month: string): HTMLElement {
   const sel = Math.max(0, all.findIndex((m) => m.month === month));
   const start = Math.min(Math.max(0, all.length - 12), sel);
   const rows = all.slice(start, start + 12);
-  const ty = typical(st.tx, st.rules, month);
+  // "Usual" is the median of all complete months, so it stays put whichever month is selected.
+  const complete = all.filter((m) => m.complete).map((m) => m.total);
+  const usual = complete.length >= 2 ? median(complete) : null;
   return section('monthly', 'Month over month', 'card',
     h('ul', { class: 'legend-inline', 'aria-hidden': 'true' },
       ...GROUP_LABEL.map(([g, l]) => h('li', {}, dot(g), l)),
-      ty ? h('li', {}, h('i', { class: 'swatch usual' }), 'Usual ', h('span', { class: 'num' }, ils(ty.median))) : null),
-    chartSlot('chart mb-chart', (w) => monthBars(rows, { selected: month, usual: ty?.median ?? null, onPick: (m) => setState({ month: m }) }, w)),
-    h('p', { class: 'muted ins-hint' }, 'Tap a month to open it.'));
+      usual !== null ? h('li', {}, h('i', { class: 'swatch usual' }), 'Usual ', h('span', { class: 'num' }, ils(usual))) : null),
+    chartSlot('chart mb-chart', (w) => monthBars(rows, {
+      selected: month, usual, onPick: (m) => setState({ month: m }), id: 'month-bars', hintId: 'month-bars-hint',
+    }, w)),
+    h('p', { class: 'muted ins-hint', id: 'month-bars-hint' }, 'Tap a month to open it, or use the arrow keys and Enter.'));
 }
 
 // 8. Hall of fame
@@ -255,10 +233,10 @@ export function renderInsights(st: State, md: MonthData): HTMLElement {
   return h('div', { class: 'ins' },
     h('div', { class: 'ins-col' },
       plotTwists(st, md, month, fresh.partial, fresh.lastDay),
-      baskets(md, fresh.partial),
-      categories(st, md, month)),
+      baskets(md, fresh.partial, fresh.lastDay),
+      categories(st, md, month, fresh.partial)),
     h('div', { class: 'ins-col' },
-      spendingCalendar(md),
+      spendingCalendar(md, (day) => drill({ day })),
       bills(st, md, month),
       installmentsAheadSection(st, month),
       monthOverMonth(st, month),

@@ -56,6 +56,7 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 .up { color: var(--bad); } .down { color: var(--ok); }
 bdi { unicode-bidi: isolate; }
 .icon { width: 20px; height: 20px; flex: none; display: inline-block; vertical-align: middle; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 /* Header + tabs */
 .top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
@@ -88,7 +89,8 @@ bdi { unicode-bidi: isolate; }
 .btn-main:hover { filter: brightness(1.08); }
 .btn-main.small { padding: 8px 16px 8px 12px; font-size: 14px; }
 .btn-main:disabled { opacity: .5; cursor: default; }
-.btn { border: 1.5px solid color-mix(in srgb, var(--violet) 35%, transparent); background: transparent; color: var(--violet-text);
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  border: 1.5px solid color-mix(in srgb, var(--violet) 35%, transparent); background: transparent; color: var(--violet-text);
   border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer; }
 .icon-btn { display: inline-grid; place-items: center; border: 1px solid var(--line); background: var(--card); color: var(--fg);
   border-radius: 999px; width: 44px; height: 44px; flex: none; cursor: pointer; padding: 0; }
@@ -108,7 +110,9 @@ bdi { unicode-bidi: isolate; }
   font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .badge .icon { width: 15px; height: 15px; }
 .badge-record { color: var(--gold-text); background: color-mix(in srgb, var(--gold) 16%, transparent); }
-.badge-new { color: var(--teal-strong); background: color-mix(in srgb, var(--teal) 14%, transparent); }
+/* "New" and "Price down": a light tint and text nudged toward the foreground keep them past 5:1 on cards and page. */
+.badge-new { color: color-mix(in srgb, var(--teal-strong) 85%, var(--fg)); background: color-mix(in srgb, var(--teal) 8%, transparent); }
+.badge-down { color: color-mix(in srgb, var(--ok) 85%, var(--fg)); background: color-mix(in srgb, var(--ok) 8%, transparent); }
 .badge-up { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .badge-muted { color: var(--muted); background: color-mix(in srgb, var(--muted) 12%, transparent); }
 .badge-kind { color: var(--muted); border: 1px solid var(--line); padding: 2px 9px; font-weight: 500; }
@@ -179,7 +183,8 @@ bdi { unicode-bidi: isolate; }
 .ring { width: 150px; height: 150px; flex: none; }
 .ring-value { fill: var(--fg); font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ring-label { fill: var(--muted); font-size: 12px; }
-.legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; flex: 1; min-width: 170px; font-size: 14px; }
+/* min-width fits the widest row (dot, name, ₪ value, share), so the legend wraps under the ring before it can overflow (≈ below 1100px on desktop). */
+.legend { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; flex: 1; min-width: 215px; font-size: 14px; }
 .legend li { display: flex; align-items: center; gap: 8px; }
 .legend b { margin-left: auto; font-weight: 600; }
 .legend em { font-style: normal; width: 3em; text-align: right; }
@@ -202,34 +207,9 @@ bdi { unicode-bidi: isolate; }
 .cut-total { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin: 0; }
 .cut .cut-detail { margin: 0; font-size: 13px; }
 
-/* Insights */
-.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .grid > .wide { grid-column: 1 / -1; } }
-.stack { display: grid; gap: 16px; min-width: 0; }
-.cats, .subs, .months, .topdays { list-style: none; margin: 0; padding: 0; }
-.cats li + li { border-top: 1px solid var(--line); }
-.cat { width: 100%; background: none; border: 0; text-align: left; cursor: pointer; padding: 12px 4px; border-radius: 12px;
-  display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name val" "bar bar" "who who"; gap: 6px 12px; align-items: center; }
-.cat:hover { background: color-mix(in srgb, var(--violet) 6%, transparent); }
-.cat-name { grid-area: name; display: flex; align-items: center; gap: 8px; font-weight: 600; }
-.cat-val { grid-area: val; white-space: nowrap; }
-.cat-val em { font-style: normal; font-size: 13px; }
-.cat .track { grid-area: bar; }
-.cat-who { grid-area: who; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Bars shared by Insights rows */
 .track { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--violet) 10%, transparent); overflow: hidden; }
 .fill { display: block; height: 100%; border-radius: 4px; background: color-mix(in srgb, var(--violet) 40%, transparent); }
-.months li.cur .fill { background: var(--grad); }
-.rec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0 0 10px; }
-.big2 { font-size: 30px; font-weight: 600; }
-.subs li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
-.subs li:first-child { border-top: 0; }
-.subs li.cancelled .n, .subs li.cancelled .a { text-decoration: line-through; color: var(--muted); }
-.tag { font-size: 11px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); }
-.chart.tall { min-height: 200px; }
-.topdays { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); margin-top: 12px; font-size: 13px; }
-.topdays b { display: block; color: var(--fg); font-size: 14px; }
-.months { display: grid; gap: 10px; }
-.months li { display: grid; grid-template-columns: 120px 1fr auto; gap: 12px; align-items: center; font-size: 14px; }
 
 /* Transactions */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
@@ -250,7 +230,6 @@ bdi { unicode-bidi: isolate; }
 .kv { display: grid; grid-template-columns: 90px 1fr; gap: 10px; }
 .kv dd { margin: 0; }
 .toggle { display: flex; align-items: center; gap: 8px; padding: 10px 0; }
-.sub-h { font-size: 15px; margin: 18px 0 4px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

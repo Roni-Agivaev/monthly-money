@@ -14,6 +14,9 @@
 .ins-empty { margin: 0; }
 .ins-hint { margin: 6px 0 0; }
 .ins .legend-inline { margin: 0 0 10px; }
+.legend-vs { margin-left: auto; gap: 0 !important; }
+.legend-vs .icon { width: 14px; height: 14px; }
+.legend-vs .icon + .icon { margin: 0 4px 0 -4px; }
 .ins-list { list-style: none; margin: 0; padding: 0; }
 .ins-list > li + li { border-top: 1px solid var(--line); }
 
@@ -58,7 +61,7 @@
 .cat-marks { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
 .cat-marks .track { flex: 1; }
 .cat-row .spark { flex: none; display: block; overflow: visible; }
-.cat-row .cat-who { grid-area: auto; grid-column: 1 / -1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cat-row .cat-who { grid-column: 1 / -1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 /* Spending calendar */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 4px 0 14px; padding: 0; }
@@ -74,6 +77,7 @@
 .cal-day { position: relative; aspect-ratio: 1; min-height: 40px; border-radius: 10px; border: 1px solid transparent;
   padding: 3px 5px; font: inherit; color: var(--fg); text-align: left; display: flex; flex-direction: column; justify-content: space-between; }
 button.cal-day { cursor: pointer; }
+button.cal-day::after { content: ""; position: absolute; inset: -2px; } /* 44px hit area on narrow phones (cells + the 4px gaps) */
 button.cal-day:hover { border-color: var(--violet-text); }
 .cal-n { font-size: 12px; font-weight: 600; line-height: 1.2; }
 .cal-amt { display: none; font-size: 11px; font-weight: 500; line-height: 1.1; align-self: flex-end; }
@@ -101,17 +105,18 @@ button.cal-day:hover { border-color: var(--violet-text); }
 .rec-badges { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .rec-badges:empty { display: none; }
 .rec-row.stopped .rec-name { color: var(--muted); }
-.badge-down { color: var(--ok); background: color-mix(in srgb, var(--ok) 11%, transparent); }
 .inst-chart { min-height: 116px; margin: 0 0 6px; }
 .inst-meta { grid-column: 1 / -1; font-size: 13px; }
 
 /* Month over month */
 .mb-chart { min-height: 240px; }
 .chart svg.mb { cursor: pointer; }
-.mb-bar { opacity: .38; }
-.mb-bar.sel { opacity: 1; }
+/* Other months fade but keep every group visible (no card-coloured seams eating the thin teal band). */
+.mb-bar:not(.sel) { opacity: .5; }
+.mb-bar:not(.sel) rect { stroke: none !important; }
 .mb-bar.partial rect:not(.mb-outline) { fill-opacity: .55; }
-.mb-outline { fill: none; stroke: var(--violet-text); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.mb-bar.sel.partial rect:not(.mb-outline) { fill-opacity: .8; }
+.mb-outline { fill: none; stroke: var(--fg); stroke-width: 1.75; stroke-dasharray: 4 3; }
 .mb-usual { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .axis text.mb-sel { fill: var(--fg); font-weight: 600; }
 
@@ -122,6 +127,3 @@ button.cal-day:hover { border-color: var(--violet-text); }
 .fame-val { text-align: right; white-space: nowrap; font-weight: 600; }
 .fame-detail { font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
 .fame-row .badge { justify-self: end; font-size: 12px; padding: 2px 9px; }
-
-/* The shared "New" badge measures 4.49:1 on a white card; a lighter tint here lifts it past 4.5. */
-.ins .badge-new { background: color-mix(in srgb, var(--teal) 9%, transparent); }
