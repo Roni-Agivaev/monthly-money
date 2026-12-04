@@ -18,6 +18,9 @@ export interface MonthData {
 
 export const round2 = (v: number): number => Math.round(v * 100) / 100;
 
+/** Ratios (percentages as fractions) keep 4 decimals. */
+export const round4 = (v: number): number => Math.round(v * 10000) / 10000;
+
 export const sumAmt = (rows: Row[]): number => round2(rows.reduce((s, r) => s + r.amt, 0));
 
 /** Totals by key, largest first; ties keep first-seen order. */
@@ -34,6 +37,9 @@ export function daysInMonth(month: string): number {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
+
+/** The latest saved month counts as complete once data reaches within 3 days of its end. */
+export const isCompleteDay = (month: string, lastDay: number): boolean => lastDay >= daysInMonth(month) - 3;
 
 export function toRows(tx: Transaction[], rules: MerchantRules): Row[] {
   const rows: Row[] = tx.map((t) => {

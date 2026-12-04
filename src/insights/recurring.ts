@@ -1,10 +1,10 @@
 import { recurringKind } from '../domain/classify';
 import type { MerchantRules, Transaction } from '../types';
-import { round2, sumAmt, toRows, type MonthData, type Row } from './prep';
-import { addMonths } from './stats';
+import { prepMonth, round2, sumAmt, toRows, type MonthData, type Row } from './prep';
+import { addMonths, freshness } from './stats';
 
 export interface RecurringItem {
-  merchant: string; kind: 'Bill' | 'Subscription'; state: 'active' | 'pending' | 'new' | 'stopped';
+  merchant: string; kind: 'Bill' | 'Subscription'; state: 'active' | 'new' | 'due' | 'pending' | 'stopped';
   amount: number | null; prevAmount: number | null; priceChange: number | null; yearly: number | null; original: string | null;
 }
 
@@ -15,7 +15,7 @@ export interface PendingEstimate {
   totalIls: number | null;
 }
 
-const STATE_ORDER = { active: 0, new: 1, pending: 2, stopped: 3 } as const;
+const STATE_ORDER = { active: 0, new: 1, due: 2, pending: 3, stopped: 4 } as const;
 
 const live = (rows: Row[]) => rows.filter((r) => r.status === 'charged' && !r.paired);
 
@@ -23,30 +23,38 @@ export function recurring(tx: Transaction[], rules: MerchantRules, month: string
   const subs = toRows(tx, rules).filter((r) => r.subscription);
   const months = [...new Set(tx.map((t) => t.month))].sort();
   const i = months.indexOf(month);
-  const prevMonth = i > 0 ? months[i - 1] : null;
+  const prevMonth = i > 0 ? months[i - 1] : null; // previous saved month, even across a gap
+  // Not billed yet: the selected month is the latest and still partial.
+  const partial = i >= 0 && freshness(prepMonth(tx, rules, month)).partial;
   const merchants = [...new Set(subs.filter((r) => r.month === month || r.month === prevMonth).map((r) => r.merchant))];
 
   return merchants
-    .map((merchant): RecurringItem => {
+    .flatMap((merchant): RecurringItem[] => {
       const mine = subs.filter((r) => r.merchant === merchant);
       const now = mine.filter((r) => r.month === month);
       const charged = live(now);
       const pend = now.filter((r) => r.status === 'pending');
       const prevCharged = live(mine.filter((r) => r.month === prevMonth));
+      if (!charged.length && !pend.length && !prevCharged.length) return [];
       const amount = charged.length ? sumAmt(charged) : null;
       const prevAmount = prevCharged.length ? sumAmt(prevCharged) : null;
       const diff = amount !== null && prevAmount !== null ? round2(amount - prevAmount) : 0;
-      const seenBefore = mine.some((r) => r.month < month);
-      return {
+      const seenBefore = live(mine.filter((r) => r.month < month)).length > 0;
+      const latest = mine.reduce((l, r) => (r.date >= l.date ? r : l));
+      const state: RecurringItem['state'] = charged.length ? (seenBefore ? 'active' : 'new')
+        : pend.length ? 'pending'
+        : now.length ? 'active' // only refunds, or a charge cancelled by its refund: not stopped, amount stays null
+        : partial ? 'due' : 'stopped';
+      return [{
         merchant,
-        kind: recurringKind(mine.at(-1)!.category),
-        state: charged.length ? (seenBefore ? 'active' : 'new') : pend.length ? 'pending' : 'stopped',
+        kind: recurringKind(latest.category),
+        state,
         amount,
         prevAmount,
         priceChange: Math.abs(diff) >= 0.5 ? diff : null,
         yearly: amount === null ? null : round2(amount * 12),
         original: pend.length ? pend.map((r) => `${r.original_currency}${r.original_amount}`).join(' + ') : null,
-      };
+      }];
     })
     .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || (b.amount ?? 0) - (a.amount ?? 0));
 }

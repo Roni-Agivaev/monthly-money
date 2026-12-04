@@ -1,4 +1,4 @@
-import { daysInMonth, posted, purchases, round2, sumAmt, sumBy, type MonthData } from './prep';
+import { daysInMonth, posted, purchases, round2, round4, sumAmt, sumBy, type MonthData } from './prep';
 
 export interface PendingItem { merchant: string; amount: number; currency: string }
 
@@ -55,12 +55,12 @@ export function summary(md: MonthData): Summary | null {
     topCategory,
     topCategoryWho,
     optionalTotal,
-    optionalShare: total ? round2(optionalTotal / total) : 0,
+    optionalShare: total ? round4(optionalTotal / total) : 0,
     recurringMonth,
     recurringYear: round2(recurringMonth * 12),
     prevMonth: md.prevMonth,
     prevTotal,
     delta: prevTotal === null ? null : round2(total - prevTotal),
-    deltaPct: prevTotal ? round2((total - prevTotal) / prevTotal) : null,
+    deltaPct: prevTotal ? round4((total - prevTotal) / prevTotal) : null,
   };
 }

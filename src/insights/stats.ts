@@ -1,5 +1,7 @@
 import type { Group, MerchantRules, Transaction } from '../types';
-import { daysInMonth, posted, purchases, round2, sumAmt, sumBy, toRows, type MonthData, type Row } from './prep';
+import { daysInMonth, isCompleteDay, posted, prepMonth, purchases, round2, round4, sumAmt, sumBy, toRows, type MonthData, type Row } from './prep';
+
+export { isCompleteDay };
 
 export interface MonthTotalRow { month: string; total: number; byGroup: Record<Group, number>; complete: boolean }
 
@@ -56,7 +58,7 @@ export function monthTotals(tx: Transaction[], rules: MerchantRules): MonthTotal
   return [...months].map(([month, rows]) => {
     const p = posted(rows);
     const byGroup = Object.fromEntries(GROUPS.map((g) => [g, sumAmt(p.filter((r) => r.group === g))])) as Record<Group, number>;
-    const complete = month !== latest || lastPostedDay(rows) >= daysInMonth(month) - 3;
+    const complete = month !== latest || isCompleteDay(month, lastPostedDay(rows));
     return { month, total: sumAmt(p), byGroup, complete };
   });
 }
@@ -82,7 +84,7 @@ export function pace(tx: Transaction[], rules: MerchantRules, month: string): Pa
   const lastDay = isLatest ? lastPostedDay(rows) : dim;
   const thisMonth = cumulative(rows, month, lastDay);
 
-  const prev = addMonths(month, -1);
+  const prev = addMonths(month, -1); // previous calendar month: null when it is not saved (gap)
   const lastMonth = months.has(prev) ? cumulative(months.get(prev)!, prev, daysInMonth(prev)) : null;
 
   const others = monthTotals(tx, rules).filter((m) => m.complete && m.month !== month).map((m) => m.month);
@@ -128,7 +130,7 @@ export function typical(tx: Transaction[], rules: MerchantRules, month: string):
     months: others.length,
     thisMonth,
     vsMedian,
-    vsMedianPct: reference ? round2(vsMedian / reference) : 0,
+    vsMedianPct: reference ? round4(vsMedian / reference) : 0,
     oneOffThreshold,
   };
 }
@@ -142,14 +144,18 @@ export function topMovers(tx: Transaction[], rules: MerchantRules, month: string
   const earlier = monthTotals(tx, rules).filter((m) => m.complete && m.month < month).slice(-3).map((m) => m.month);
   if (!earlier.length) return [];
   const rows = posted(toRows(tx, rules)).filter((r) => r.month === month || earlier.includes(r.month));
-  const totalIn = (m: string, category: string) => sumAmt(rows.filter((r) => r.month === m && r.category === category));
+  // A partial latest month is compared with earlier months only up to the same day of the month.
+  const fresh = freshness(prepMonth(tx, rules, month));
+  const cutoff = (m: string) => (fresh.partial && fresh.lastDay > 0 ? Math.min(fresh.lastDay, daysInMonth(m)) : 31);
+  const totalIn = (m: string, category: string, upTo = 31) =>
+    sumAmt(rows.filter((r) => r.month === m && r.category === category && dayOf(r.date) <= upTo));
 
   return [...new Set(rows.map((r) => r.category))]
     .map((category): Mover => {
       const now = totalIn(month, category);
-      const usual = round2(earlier.reduce((s, m) => s + totalIn(m, category), 0) / earlier.length);
+      const usual = round2(earlier.reduce((s, m) => s + totalIn(m, category, cutoff(m)), 0) / earlier.length);
       const delta = round2(now - usual);
-      return { category, group: groupFor(rows, category), now, usual, delta, deltaPct: usual ? round2(delta / usual) : null };
+      return { category, group: groupFor(rows, category), now, usual, delta, deltaPct: usual ? round4(delta / usual) : null };
     })
     .filter((m) => Math.abs(m.delta) >= 50)
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
@@ -168,7 +174,7 @@ export function categoryTrends(tx: Transaction[], rules: MerchantRules): Map<str
 }
 
 export function visitsVsBasket(md: MonthData, category: string): VB | null {
-  if (!md.prevMonth) return null;
+  if (!md.prevMonth) return null; // "previous" = the previous saved month, even across a gap
   const now = purchases(md.rows).filter((r) => r.category === category);
   const prev = purchases(md.prev).filter((r) => r.category === category);
   if (!prev.length) return null;
@@ -176,14 +182,16 @@ export function visitsVsBasket(md: MonthData, category: string): VB | null {
   const sumPrev = sumAmt(prev);
   const avgNow = now.length ? sumNow / now.length : 0;
   const avgPrev = sumPrev / prev.length;
+  const delta = round2(sumNow - sumPrev);
+  const fromVisits = round2((now.length - prev.length) * avgPrev);
   return {
     visitsNow: now.length,
     visitsPrev: prev.length,
     avgNow: round2(avgNow),
     avgPrev: round2(avgPrev),
-    fromVisits: round2((now.length - prev.length) * avgPrev),
-    fromBasket: round2(now.length * (avgNow - avgPrev)),
-    delta: round2(sumNow - sumPrev),
+    fromVisits,
+    fromBasket: round2(delta - fromVisits),
+    delta,
   };
 }
 
@@ -206,6 +214,6 @@ export function freshness(md: MonthData): { from: string | null; to: string | nu
     from: dates[0] ?? null,
     to: dates.at(-1) ?? null,
     lastDay,
-    partial: md.month !== null && isLatest && lastDay < daysInMonth(md.month) - 3,
+    partial: md.month !== null && isLatest && !isCompleteDay(md.month, lastDay),
   };
 }

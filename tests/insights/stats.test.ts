@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prepMonth } from '../../src/insights/prep';
 import {
-  basketMovers, categoryTrends, freshness, lastDataDay, monthTotals, pace, topMovers, typical, visitsVsBasket,
+  basketMovers, categoryTrends, freshness, isCompleteDay, lastDataDay, monthTotals, pace, topMovers, typical, visitsVsBasket,
 } from '../../src/insights/stats';
 import { historyTx } from '../helpers/history';
 import { tx } from '../helpers/tx';
@@ -17,6 +17,12 @@ describe('monthTotals', () => {
       { month: '2026-10', total: 2350, byGroup: { Optional: 2100, Recurring: 50, Essentials: 200 }, complete: true },
       { month: '2026-11', total: 235, byGroup: { Optional: 30, Recurring: 55, Essentials: 150 }, complete: false },
     ]);
+  });
+  it('treats the latest month as partial on day 26 of 30 and complete on day 27', () => {
+    const t = [...historyTx(), tx({ date: '2026-11-26', merchant: 'Super', category: 'Groceries', amount_ils: 1 })];
+    expect(monthTotals(t, none).at(-1)!.complete).toBe(false);
+    expect(isCompleteDay('2026-11', 26)).toBe(false);
+    expect(isCompleteDay('2026-11', 27)).toBe(true);
   });
   it('treats the latest month as complete within 3 days of its end', () => {
     const t = [...historyTx(), tx({ date: '2026-11-27', merchant: 'Super', category: 'Groceries', amount_ils: 1 })];
@@ -39,12 +45,12 @@ describe('typical', () => {
   it('compares a partial month to the typical pace at the same day', () => {
     expect(typical(historyTx(), none, '2026-11')).toEqual({
       median: 400, medianNoOneOffs: 350, min: 200, max: 2350, months: 3,
-      thisMonth: 235, vsMedian: -65, vsMedianPct: -0.22, oneOffThreshold: 1000,
+      thisMonth: 235, vsMedian: -65, vsMedianPct: -0.2167, oneOffThreshold: 1000,
     });
   });
   it('compares a complete month to the full median of the other complete months', () => {
     const t = typical(historyTx(), none, '2026-09')!;
-    expect([t.median, t.months, t.thisMonth, t.vsMedian, t.vsMedianPct]).toEqual([1275, 2, 400, -875, -0.69]);
+    expect([t.median, t.months, t.thisMonth, t.vsMedian, t.vsMedianPct]).toEqual([1275, 2, 400, -875, -0.6863]);
   });
   it('raises the one-off threshold to the 95th percentile of purchases when that is above ₪1,000', () => {
     const big = [3000, 3000, 3000, 3000].map((a, i) => tx({ date: `2026-0${i + 4}-01`, merchant: 'Big', amount_ils: a }));
@@ -52,6 +58,17 @@ describe('typical', () => {
   });
   it('needs at least 2 other complete months', () => {
     expect(typical(historyTx().filter((t) => t.month >= '2026-10'), none, '2026-11')).toBeNull();
+  });
+});
+
+describe('gap months', () => {
+  const gap = () => [
+    tx({ date: '2026-09-03', merchant: 'Cafe', category: 'Restaurants & cafés', amount_ils: 100 }),
+    tx({ date: '2026-11-03', merchant: 'Cafe', category: 'Restaurants & cafés', amount_ils: 60 }),
+  ];
+  it('has no last-month pace line, but visitsVsBasket compares with the previous saved month', () => {
+    expect(pace(gap(), none, '2026-11').lastMonth).toBeNull();
+    expect(visitsVsBasket(prepMonth(gap(), none, '2026-11'), 'Restaurants & cafés')).toMatchObject({ visitsPrev: 1, avgPrev: 100, delta: -40 });
   });
 });
 
@@ -80,13 +97,24 @@ describe('pace', () => {
 
 describe('topMovers', () => {
   it('ranks categories by change against the usual of up to 3 earlier complete months', () => {
-    expect(topMovers(historyTx(), none, '2026-11')).toEqual([
-      { category: 'Electronics', group: 'Optional', now: 0, usual: 666.67, delta: -666.67, deltaPct: -1 },
-      { category: 'Groceries', group: 'Essentials', now: 150, usual: 200, delta: -50, deltaPct: -0.25 },
+    expect(topMovers(historyTx(), none, '2026-10')).toEqual([
+      { category: 'Electronics', group: 'Optional', now: 2000, usual: 0, delta: 2000, deltaPct: null },
+      { category: 'Restaurants & cafés', group: 'Optional', now: 100, usual: 50, delta: 50, deltaPct: 1 },
+    ]);
+  });
+  it('on a partial month compares with earlier months up to the same day, not their full-month averages', () => {
+    const g = (date: string, amount_ils: number) => tx({ date, merchant: 'Super', category: 'Groceries', amount_ils });
+    const t = [
+      ...['08', '09', '10'].flatMap((m) => [g(`2026-${m}-02`, 300), g(`2026-${m}-20`, 500)]),
+      g('2026-11-05', 350),
+    ];
+    expect(freshness(prepMonth(t, none, '2026-11')).partial).toBe(true);
+    expect(topMovers(t, none, '2026-11')).toEqual([
+      { category: 'Groceries', group: 'Essentials', now: 350, usual: 300, delta: 50, deltaPct: 0.1667 },
     ]);
   });
   it('returns the top n only', () => {
-    expect(topMovers(historyTx(), none, '2026-11', 1).map((m) => m.category)).toEqual(['Electronics']);
+    expect(topMovers(historyTx(), none, '2026-10', 1).map((m) => m.category)).toEqual(['Electronics']);
   });
   it('has no movers without earlier months', () => {
     expect(topMovers(historyTx(), none, '2026-08')).toEqual([]);
@@ -114,6 +142,17 @@ describe('visitsVsBasket', () => {
     const v = visitsVsBasket(md('2026-10'), 'Groceries')!;
     expect(v.fromVisits + v.fromBasket).toBeCloseTo(v.delta);
     expect(v.delta).toBe(-100);
+  });
+  it('keeps the two parts summing exactly to the change with fractional averages', () => {
+    const cafe = (date: string, amount_ils: number) => tx({ date, merchant: 'Cafe', category: 'Restaurants & cafés', amount_ils });
+    const t = [
+      cafe('2026-10-01', 3.33), cafe('2026-10-02', 3.33), cafe('2026-10-03', 3.34),
+      cafe('2026-11-01', 4.17), cafe('2026-11-02', 4.17), cafe('2026-11-03', 4.17), cafe('2026-11-04', 4.16),
+    ];
+    const v = visitsVsBasket(prepMonth(t, none, '2026-11'), 'Restaurants & cafés')!;
+    expect(v.delta).toBe(6.67);
+    expect(Math.round((v.fromVisits + v.fromBasket) * 100) / 100).toBe(v.delta);
+    expect(v.fromBasket).toBe(Math.round((v.delta - v.fromVisits) * 100) / 100);
   });
   it('is null without a previous month or previous visits', () => {
     expect(visitsVsBasket(md('2026-08'), 'Groceries')).toBeNull();

@@ -19,13 +19,13 @@ describe('summary', () => {
       topCategory: 'Leisure & sport',
       topCategoryWho: ['Gym'],
       optionalTotal: 620,
-      optionalShare: 0.59,
+      optionalShare: 0.5905,
       recurringMonth: 169.9,
       recurringYear: 2038.8,
       prevMonth: '2026-10',
       prevTotal: 150,
       delta: 899.9,
-      deltaPct: 6,
+      deltaPct: 5.9993,
     });
   });
 

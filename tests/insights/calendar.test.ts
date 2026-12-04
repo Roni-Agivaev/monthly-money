@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calendar, records } from '../../src/insights/calendar';
 import { prepMonth } from '../../src/insights/prep';
 import { historyTx } from '../helpers/history';
+import { tx } from '../helpers/tx';
 
 const none = new Map<string, boolean>();
 const md = (month: string) => prepMonth(historyTx(), none, month);
@@ -51,6 +52,25 @@ describe('records', () => {
   });
   it('finds the longest no-spend streak in any month', () => {
     expect(byKey('2026-11').get('longest-no-spend')).toMatchObject({ value: '21 days', month: '2026-08', isNew: false });
+  });
+  it('breaks ties by the earliest date whatever the input order', () => {
+    const a = tx({ date: '2026-09-05', merchant: 'Early', amount_ils: 500 });
+    const b = tx({ date: '2026-10-05', merchant: 'Late', amount_ils: 500 });
+    const filler = tx({ date: '2026-10-30', merchant: 'Super', category: 'Groceries', amount_ils: 1 });
+    for (const t of [[a, b, filler], [filler, b, a]]) {
+      expect(records(t, none, '2026-10').find((r) => r.key === 'biggest-purchase')).toMatchObject({ name: 'Early', month: '2026-09' });
+    }
+  });
+  it('ignores months with no rows in the category for the cheapest-groceries and lowest-eating-out records', () => {
+    const t = [
+      tx({ date: '2026-08-02', merchant: 'Super', category: 'Groceries', amount_ils: 100 }),
+      tx({ date: '2026-09-03', merchant: 'Cafe', category: 'Restaurants & cafés', amount_ils: 50 }),
+      tx({ date: '2026-10-30', merchant: 'Super', category: 'Groceries', amount_ils: 300 }),
+      tx({ date: '2026-10-30', merchant: 'Cafe', category: 'Restaurants & cafés', amount_ils: 80 }),
+    ];
+    const r = new Map(records(t, none, '2026-10').map((x) => [x.key, x]));
+    expect(r.get('cheapest-groceries')).toMatchObject({ value: '₪100', month: '2026-08' });
+    expect(r.get('lowest-eating-out')).toMatchObject({ value: '₪50', month: '2026-09' });
   });
   it('has no records without data', () => {
     expect(records([], none, '2026-11')).toEqual([]);

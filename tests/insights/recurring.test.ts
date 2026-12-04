@@ -17,14 +17,64 @@ describe('recurring', () => {
     tx({ date: '2026-11-20', merchant: 'SPOTIFY', category: 'Electronics', amount_ils: null, original_amount: 10, original_currency: '$' }),
   ];
 
-  it('lists active, new, pending and stopped charges with price changes', () => {
+  it('lists active, new, due and pending charges (partial month) with price changes', () => {
     expect(recurring(data(), none, '2026-11')).toEqual([
       { merchant: 'Gym', kind: 'Subscription', state: 'active', amount: 200, prevAmount: 200, priceChange: null, yearly: 2400, original: null },
       { merchant: 'NETFLIX.COM', kind: 'Subscription', state: 'active', amount: 55, prevAmount: 50, priceChange: 5, yearly: 660, original: null },
       { merchant: 'CLAUDE.AI', kind: 'Subscription', state: 'new', amount: 70, prevAmount: null, priceChange: null, yearly: 840, original: null },
+      { merchant: 'Insure', kind: 'Bill', state: 'due', amount: null, prevAmount: 120, priceChange: null, yearly: null, original: null },
       { merchant: 'SPOTIFY', kind: 'Subscription', state: 'pending', amount: null, prevAmount: null, priceChange: null, yearly: null, original: '$10' },
-      { merchant: 'Insure', kind: 'Bill', state: 'stopped', amount: null, prevAmount: 120, priceChange: null, yearly: null, original: null },
     ]);
+  });
+  const complete = () => [...data(), tx({ date: '2026-11-29', merchant: 'Super', category: 'Groceries', amount_ils: 10 })];
+  const stateOf = (t: ReturnType<typeof data>, merchant: string, month = '2026-11') => recurring(t, none, month).find((r) => r.merchant === merchant);
+  const gym = (date: string, amount_ils: number) => tx({ date, merchant: 'Gym', category: 'Leisure & sport', tx_type: 'הוראת קבע', amount_ils });
+
+  it('marks a charge missing from a complete month as stopped', () => {
+    expect(stateOf(complete(), 'Insure')).toMatchObject({ state: 'stopped', amount: null, prevAmount: 120 });
+  });
+  it('does not call a refund-only merchant stopped', () => {
+    const t = [gym('2026-10-03', 200), gym('2026-11-10', -50), tx({ date: '2026-11-29', merchant: 'Super', category: 'Groceries', amount_ils: 10 })];
+    expect(stateOf(t, 'Gym')).toMatchObject({ state: 'active', amount: null, prevAmount: 200 });
+  });
+  it('does not call a charge paired with a refund stopped', () => {
+    const t = [gym('2026-10-03', 210), gym('2026-11-03', 200), gym('2026-11-05', -200),
+      tx({ date: '2026-11-29', merchant: 'Super', category: 'Groceries', amount_ils: 10 })];
+    expect(stateOf(t, 'Gym')).toMatchObject({ state: 'active', amount: null, prevAmount: 210 });
+  });
+  it('ignores a charge paired with a refund last month', () => {
+    const t = [gym('2026-10-03', 200), gym('2026-10-05', -200), gym('2026-11-03', 200)];
+    expect(stateOf(t, 'Gym')).toMatchObject({ state: 'new', amount: 200, prevAmount: null });
+  });
+  it('counts a merchant that was only pending before as new when first charged', () => {
+    const t = [
+      tx({ date: '2026-10-20', merchant: 'CLAUDE.AI', category: 'Electronics', amount_ils: null, original_amount: 10, original_currency: '$' }),
+      tx({ date: '2026-11-12', merchant: 'CLAUDE.AI', category: 'Electronics', amount_ils: 70 }),
+    ];
+    expect(stateOf(t, 'CLAUDE.AI')).toMatchObject({ state: 'new', amount: 70, prevAmount: null });
+  });
+  it('takes the kind from the latest row by date', () => {
+    const t = [
+      tx({ date: '2026-11-03', merchant: 'Gym', category: 'Leisure & sport', tx_type: 'הוראת קבע', amount_ils: 200 }),
+      tx({ date: '2026-10-03', merchant: 'Gym', category: 'Insurance', tx_type: 'הוראת קבע', amount_ils: 200 }),
+    ];
+    expect(stateOf(t, 'Gym')!.kind).toBe('Subscription');
+  });
+  it('compares with the previous saved month when a month is missing', () => {
+    const t = [
+      tx({ date: '2026-09-09', merchant: 'NETFLIX.COM', category: 'Telecom', amount_ils: 50 }),
+      tx({ date: '2026-11-09', merchant: 'NETFLIX.COM', category: 'Telecom', amount_ils: 55 }),
+    ];
+    expect(stateOf(t, 'NETFLIX.COM')).toMatchObject({ state: 'active', prevAmount: 50, priceChange: 5 });
+  });
+  it('reports a negative price change', () => {
+    const t = data().map((r) => (r.merchant === 'NETFLIX.COM' && r.month === '2026-11' ? { ...r, amount_ils: 40 } : r));
+    expect(stateOf(t, 'NETFLIX.COM')!.priceChange).toBe(-10);
+  });
+  it('reports a change of exactly half a shekel but not just below it', () => {
+    const set = (a: number) => data().map((r) => (r.merchant === 'NETFLIX.COM' && r.month === '2026-11' ? { ...r, amount_ils: a } : r));
+    expect(stateOf(set(50.5), 'NETFLIX.COM')!.priceChange).toBe(0.5);
+    expect(stateOf(set(50.49), 'NETFLIX.COM')!.priceChange).toBeNull();
   });
   it('ignores price changes under half a shekel', () => {
     const t = data().map((r) => (r.merchant === 'NETFLIX.COM' && r.month === '2026-11' ? { ...r, amount_ils: 50.3 } : r));

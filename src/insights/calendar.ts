@@ -66,18 +66,19 @@ export function records(tx: Transaction[], rules: MerchantRules, month: string):
   const rows = toRows(tx, rules);
   const complete = monthTotals(tx, rules).filter((m) => m.complete);
   const out: Omit<RecordItem, 'isNew'>[] = [];
-  const monthRecord = (key: string, label: string, pick: (m: string) => number, best: 'low' | 'high') => {
-    const m = lowest(complete.map((c) => ({ month: c.month, v: pick(c.month) })), (x) => (best === 'low' ? x.v : -x.v));
+  const monthRecord = (key: string, label: string, pick: (m: string) => number, best: 'low' | 'high', include: (m: string) => boolean = () => true) => {
+    const m = lowest(complete.filter((c) => include(c.month)).map((c) => ({ month: c.month, v: pick(c.month) })), (x) => (best === 'low' ? x.v : -x.v));
     if (m) out.push({ key, label, value: ils(m.v), detail: monthLabel(m.month), month: m.month });
   };
   const totalOf = (m: string) => complete.find((c) => c.month === m)!.total;
   const categoryIn = (category: string) => (m: string) =>
     sumAmt(posted(rows).filter((r) => r.month === m && r.category === category));
+  const hasCategory = (category: string) => (m: string) => rows.some((r) => r.month === m && r.category === category);
 
   monthRecord('lowest-month', 'Lowest month', totalOf, 'low');
   monthRecord('highest-month', 'Highest month', totalOf, 'high');
 
-  const buys = purchases(rows);
+  const buys = purchases(rows).sort((a, b) => a.date.localeCompare(b.date));
   const big = lowest(buys, (r) => -r.amt);
   if (big) out.push({ key: 'biggest-purchase', label: 'Biggest single purchase', value: ils(big.amt), detail: `${big.merchant} · ${dayLabel(big.date)}`, month: big.month, name: big.merchant });
 
@@ -95,8 +96,8 @@ export function records(tx: Transaction[], rules: MerchantRules, month: string):
     out.push({ key: 'longest-no-spend', label: 'Longest no-spend streak', value: `${streak.s.length} days`, detail: `${dayLabel(streak.s.from!)} – ${dayLabel(streak.s.to!)}`, month: streak.month });
   }
 
-  monthRecord('cheapest-groceries', 'Cheapest groceries month', categoryIn(GROCERIES), 'low');
-  monthRecord('lowest-eating-out', 'Lowest eating-out month', categoryIn(EATING_OUT), 'low');
+  monthRecord('cheapest-groceries', 'Cheapest groceries month', categoryIn(GROCERIES), 'low', hasCategory(GROCERIES));
+  monthRecord('lowest-eating-out', 'Lowest eating-out month', categoryIn(EATING_OUT), 'low', hasCategory(EATING_OUT));
 
   return out.map((r) => ({ ...r, isNew: r.month === month }));
 }
