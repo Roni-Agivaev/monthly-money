@@ -1,6 +1,7 @@
 import { prepMonth, type MonthData } from '../insights/prep';
 import { monthLabel } from '../lib/format';
 import { h } from './dom';
+import { chevronLeft, chevronRight, gear, plus } from './icons';
 import { getState, setState, subscribe, type State, type Tab } from './store';
 
 type View = (s: State, md: MonthData) => HTMLElement;
@@ -28,15 +29,15 @@ function monthPicker(md: MonthData): HTMLElement | null {
   const i = md.months.indexOf(md.month);
   const go = (m: string) => setState({ month: m });
   return h('div', { class: 'month-pick' },
-    h('button', { type: 'button', id: 'month-prev', class: 'icon-btn', 'aria-label': 'Previous month', disabled: i <= 0, onclick: () => go(md.months[i - 1]) }, '‹'),
+    h('button', { type: 'button', id: 'month-prev', class: 'icon-btn', 'aria-label': 'Previous month', disabled: i <= 0, onclick: () => go(md.months[i - 1]) }, chevronLeft()),
     h('select', { id: 'month-select', class: 'select', 'aria-label': 'Month', onchange: (e: Event) => go((e.target as HTMLSelectElement).value) },
       ...[...md.months].reverse().map((m) => h('option', { value: m, selected: m === md.month }, monthLabel(m)))),
-    h('button', { type: 'button', id: 'month-next', class: 'icon-btn', 'aria-label': 'Next month', disabled: i >= md.months.length - 1, onclick: () => go(md.months[i + 1]) }, '›'));
+    h('button', { type: 'button', id: 'month-next', class: 'icon-btn', 'aria-label': 'Next month', disabled: i >= md.months.length - 1, onclick: () => go(md.months[i + 1]) }, chevronRight()));
 }
 
 function emptyState(pick: () => void): HTMLElement {
   return h('section', { class: 'card empty' },
-    h('h1', { class: 'title' }, 'Money flows. ', h('span', { class: 'grad' }, 'You decide where.')),
+    h('h1', { class: 'title' }, 'Money flows. You decide where.'),
     h('p', { class: 'muted' }, 'Add the Excel export from your card company to see where your money went.'),
     h('button', { type: 'button', class: 'btn-main', onclick: pick }, 'Add your first export'));
 }
@@ -75,10 +76,10 @@ export function mountApp(root: HTMLElement): void {
     const caret = active instanceof HTMLInputElement && TEXT_TYPES.has(active.type) ? active.selectionStart : null;
 
     header.replaceChildren(
-      h('span', { class: 'brand' }, 'Monthly money'),
+      h('span', { class: 'brand' }, 'Monthly Money'),
       monthPicker(md) ?? '',
-      h('button', { type: 'button', id: 'add-export', class: 'btn-main small', onclick: pick }, '+ Add export'),
-      h('button', { type: 'button', id: 'open-settings', class: 'icon-btn', 'aria-label': 'Settings', onclick: () => hooks.openSettings() }, '⚙'));
+      h('button', { type: 'button', id: 'add-export', class: 'btn-main small', onclick: pick }, plus(), 'Add export'),
+      h('button', { type: 'button', id: 'open-settings', class: 'icon-btn', 'aria-label': 'Settings', onclick: () => hooks.openSettings() }, gear()));
 
     let view: HTMLElement;
     if (s.loading && !s.tx.length) view = h('p', { class: 'muted center' }, 'Loading your transactions…');
