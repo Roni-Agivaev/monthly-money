@@ -1,6 +1,6 @@
 import { prepMonth, type MonthData } from '../insights/prep';
 import { monthLabel } from '../lib/format';
-import { h } from './dom';
+import { focusWhenDrawn, h } from './dom';
 import { chevronLeft, chevronRight, gear, plus } from './icons';
 import { getState, setState, subscribe, type State, type Tab } from './store';
 
@@ -91,12 +91,12 @@ export function mountApp(root: HTMLElement): void {
     nav.replaceChildren(...TABS.map(([tab, label]) =>
       h('button', { type: 'button', id: `tab-${tab}`, 'aria-current': s.tab === tab ? 'page' : null, onclick: () => setState({ tab }) }, label)));
 
-    if (focusId) {
-      const el = document.getElementById(focusId);
-      if (el && !(el as HTMLButtonElement).disabled) {
-        el.focus();
-        if (el instanceof HTMLInputElement && caret !== null && TEXT_TYPES.has(el.type)) el.setSelectionRange(caret, caret);
-      }
+    const el = focusId ? document.getElementById(focusId) : null;
+    // Not there yet, e.g. the month bars: their svg is drawn once the chart box has a width.
+    focusWhenDrawn(focusId && !el ? focusId : '');
+    if (el && !(el as HTMLButtonElement).disabled) {
+      el.focus();
+      if (el instanceof HTMLInputElement && caret !== null && TEXT_TYPES.has(el.type)) el.setSelectionRange(caret, caret);
     }
   };
 

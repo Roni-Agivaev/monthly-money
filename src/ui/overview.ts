@@ -38,15 +38,16 @@ function vsLastMonth(s: Summary, p: Pace, partial: boolean): { delta: number; mo
 function rangeStrip(t: Typical, total: number, partial: boolean): HTMLElement {
   const lo = Math.min(t.min, total), hi = Math.max(t.max, total);
   const at = (v: number) => `${hi > lo ? ((v - lo) / (hi - lo)) * 100 : 50}%`;
-  const label = `This month ${ils(total)}${partial ? ' so far' : ''}. Your months run from ${ils(t.min)} to ${ils(t.max)}, usually ${ils(t.median)}.`;
+  // Lowest and highest include this month, so the dot never sits outside the labelled range.
+  const label = `This month ${ils(total)}${partial ? ' so far' : ''}. Your months run from ${ils(lo)} to ${ils(hi)}, usually ${ils(t.median)}.`;
   return h('div', { class: 'range' },
     h('div', { class: 'range-track', role: 'img', 'aria-label': label },
       h('span', { class: 'range-tick', style: `left:${at(t.median)}` }),
       h('span', { class: `range-dot${partial ? ' partial' : ''}`, style: `left:${at(total)}`, title: `This month ${ils(total)}` })),
     h('p', { class: 'range-labels muted num', 'aria-hidden': 'true' },
-      h('span', {}, 'lowest ', h('b', {}, ils(t.min))),
+      h('span', {}, 'lowest ', h('b', {}, ils(lo))),
       h('span', {}, 'usual ', h('b', {}, ils(t.median))),
-      h('span', {}, 'highest ', h('b', {}, ils(t.max)))));
+      h('span', {}, 'highest ', h('b', {}, ils(hi)))));
 }
 
 function drill(c: CutItem): void {
@@ -61,7 +62,7 @@ function drill(c: CutItem): void {
   }
 }
 
-const KIND_LABEL: Record<CutItem['kind'], string | null> = { 'Big one-off': 'One-off', Habit: 'Repeat spot', Subscriptions: null };
+const KIND_LABEL: Record<CutItem['kind'], string | null> = { 'Big one-off': 'One-off', Habit: 'Habit', Subscriptions: null };
 
 export function renderOverview(st: State, md: MonthData): HTMLElement {
   const s = summary(md);
@@ -123,10 +124,12 @@ export function renderOverview(st: State, md: MonthData): HTMLElement {
   let note: string | null = null;
   if (fresh.partial && atDay.typical !== null && atDay.day) {
     const d = atDay.thisMonth - atDay.typical;
-    note = Math.abs(d) < 1 ? `You're right on your usual pace for day ${atDay.day}.`
-      : `You're ${ils(Math.abs(d))} ${d < 0 ? 'behind' : 'ahead of'} your usual pace for day ${atDay.day}.`;
+    note = Math.abs(d) < 1 ? `Right on your usual pace for day ${atDay.day}.`
+      : `${ils(Math.abs(d))} ${d < 0 ? 'less' : 'more'} than usual by day ${atDay.day}.`;
   } else if (!fresh.partial && ty) {
-    note = `You finished ${ils(Math.abs(ty.vsMedian))} ${ty.vsMedian <= 0 ? 'under' : 'over'} a usual month.`;
+    // No "₪0 under" note: a month within a shekel of usual says nothing here.
+    note = Math.abs(ty.vsMedian) < 1 ? null
+      : `You finished ${ils(Math.abs(ty.vsMedian))} ${ty.vsMedian < 0 ? 'under' : 'over'} a usual month.`;
   } else if (atDay.lastMonth !== null && atDay.day) {
     const d = atDay.thisMonth - atDay.lastMonth;
     note = `By day ${atDay.day} you'd spent ${ils(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than in ${prevName}.`;
@@ -169,7 +172,7 @@ export function renderOverview(st: State, md: MonthData): HTMLElement {
   const cuts = cut(md);
   const cutSection = h('section', { id: 'cut', class: 'cut-head' },
     h('h2', {}, 'Worth a second look'),
-    h('p', { class: 'muted' }, 'Big one-offs, repeat spots and your subscriptions this month.'),
+    h('p', { class: 'muted' }, 'Big one-offs, habits and your subscriptions this month.'),
     cuts.length
       ? h('div', { class: 'cut-grid' }, ...cuts.map((c) => h('button', { type: 'button', class: 'surface cut', onclick: () => drill(c) },
         h('span', { class: 'cut-top' }, h('span', { class: 'cut-name' }, h('bdi', {}, c.label)), KIND_LABEL[c.kind] ? h('span', { class: 'badge badge-kind' }, KIND_LABEL[c.kind]) : null),

@@ -1,7 +1,7 @@
 import './transactions.css';
 import * as d3 from 'd3';
 import { isSubscription } from '../domain/classify';
-import type { MonthData } from '../insights/prep';
+import { toRows, type MonthData } from '../insights/prep';
 import { dayLabel, ils, money } from '../lib/format';
 import type { Transaction } from '../types';
 import { openTxDetails } from './details';
@@ -80,14 +80,19 @@ function row(t: Transaction, c: RowCtx): HTMLLIElement {
       h('span', { class: 'tx-s' }, h('span', { class: 'tx-meta muted' }, ...bits), ...badges)));
 }
 
-function countLine(rows: Transaction[]): string {
+/** "34 purchases · ₪5,810": like the Overview, a charge cancelled by its refund is not a purchase. */
+function countLine(rows: Transaction[], paired: Set<string>): string {
   const n = (st: Transaction['status']) => rows.filter((t) => t.status === st).length;
+  const bought = rows.filter((t) => t.status === 'charged' && !paired.has(t.id)).length;
   const total = rows.filter((t) => t.status !== 'pending').reduce((a, t) => a + (t.amount_ils ?? 0), 0);
-  const parts = [plural(n('charged'), 'purchase'), ils(total)];
+  const parts = [plural(bought, 'purchase'), ils(total)];
   if (n('refund')) parts.push(plural(n('refund'), 'refund'));
   if (n('pending')) parts.push(`${n('pending')} pending`);
   return parts.join(' · ');
 }
+
+const pairedIds = (s: State): Set<string> =>
+  new Set(toRows(s.tx, s.rules).filter((r) => r.paired && r.status === 'charged').map((r) => r.id));
 
 export function renderTransactions(s: State, md: MonthData): HTMLElement {
   queueMicrotask(watchHeader);
@@ -121,6 +126,6 @@ export function renderTransactions(s: State, md: MonthData): HTMLElement {
 
   return h('section', { class: 'card txcard', id: 'transactions' },
     h('h2', {}, 'Transactions'), tools, chips(s),
-    h('p', { class: 'txcount muted num', 'aria-live': 'polite' }, rows.length ? countLine(rows) : ''),
+    h('p', { class: 'txcount muted num', 'aria-live': 'polite' }, rows.length ? countLine(rows, pairedIds(s)) : ''),
     list);
 }

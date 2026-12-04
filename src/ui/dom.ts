@@ -16,6 +16,13 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
   return el;
 }
 
+let pendingFocus = '';
+
+/** Focus the element with `id` as soon as a chart draws it (charts draw after layout, not during a render). */
+export function focusWhenDrawn(id: string): void {
+  pendingFocus = id;
+}
+
 /** A box that (re)draws its chart whenever its width changes. */
 export function chartSlot(cls: string, draw: (width: number) => Element): HTMLDivElement {
   const div = h('div', { class: cls });
@@ -23,7 +30,12 @@ export function chartSlot(cls: string, draw: (width: number) => Element): HTMLDi
   const ro = new ResizeObserver(([entry]) => {
     if (!div.isConnected) { ro.disconnect(); return; }
     const w = Math.round(entry.contentRect.width);
-    if (w > 0 && Math.abs(w - last) > 4) { last = w; div.replaceChildren(draw(w)); }
+    if (w > 0 && Math.abs(w - last) > 4) {
+      last = w;
+      div.replaceChildren(draw(w));
+      const el = pendingFocus ? div.querySelector<HTMLElement | SVGElement>(`#${CSS.escape(pendingFocus)}`) : null;
+      if (el) { pendingFocus = ''; el.focus(); }
+    }
   });
   ro.observe(div);
   return div;

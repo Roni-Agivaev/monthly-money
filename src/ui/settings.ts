@@ -1,7 +1,7 @@
 import './transactions.css';
 import { toCsv } from '../data/csv';
 import { signOut } from '../data/supabase';
-import { isSubscription } from '../domain/classify';
+import { isSubscription, recurringKind } from '../domain/classify';
 import { errorText, toggleSubscription } from './actions';
 import { h, showDialog } from './dom';
 import { close } from './icons';
@@ -81,19 +81,24 @@ function subRow(m: string): HTMLLIElement {
 export function openSettings(): void {
   const { tx, rules } = getState();
   const merchants = [...new Set(tx.map((t) => t.merchant))].sort();
-  const subscriptions = merchants.filter((m) => tx.some((t) => t.merchant === m && isSubscription(t, rules)));
-
-  const list = subscriptions.length
-    ? h('ul', { class: 'subs settings-subs' }, ...subscriptions.map(subRow))
-    : h('p', { class: 'muted' }, 'No subscriptions found yet.');
+  const recurringMerchants = merchants.filter((m) => tx.some((t) => t.merchant === m && isSubscription(t, rules)));
+  // Bills (essentials such as insurance) and subscriptions, by the category of each merchant's latest row.
+  const kindOf = (m: string) => recurringKind(tx.filter((t) => t.merchant === m).reduce((a, b) => (b.date >= a.date ? b : a)).category);
+  const group = (kind: 'Bill' | 'Subscription', title: string) => {
+    const list = recurringMerchants.filter((m) => kindOf(m) === kind);
+    return list.length ? h('div', { class: 'st-group' }, h('h4', {}, title), h('ul', { class: 'subs settings-subs' }, ...list.map(subRow))) : null;
+  };
+  const list = recurringMerchants.length
+    ? h('div', {}, group('Bill', 'Bills'), group('Subscription', 'Subscriptions'))
+    : h('p', { class: 'muted' }, 'No bills or subscriptions found yet.');
 
   const dlg: HTMLDialogElement = h('dialog', { class: 'sheet settings', 'aria-labelledby': 'st-title' },
     h('div', { class: 'sheet-head' },
       h('h2', { id: 'st-title', class: 'sheet-title' }, 'Settings'),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Close', onclick: () => dlg.close() }, close())),
     h('section', { class: 'st-block' },
-      h('h3', {}, 'Subscriptions'),
-      h('p', { class: 'muted small' }, 'To add one, open any of its transactions and tick “Subscription”.'),
+      h('h3', {}, 'Bills & subscriptions'),
+      h('p', { class: 'muted small' }, 'These count as recurring. To add one, open any of its transactions and tick “Subscription”.'),
       list),
     h('section', { class: 'st-block' },
       h('h3', {}, 'Your data'),
