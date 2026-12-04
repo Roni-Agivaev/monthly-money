@@ -36,9 +36,9 @@ function vsLastMonth(s: Summary, p: Pace, partial: boolean): { delta: number; mo
 }
 
 function rangeStrip(t: Typical, total: number, partial: boolean): HTMLElement {
-  const lo = Math.min(t.min, total), hi = Math.max(t.max, total);
-  const at = (v: number) => `${hi > lo ? ((v - lo) / (hi - lo)) * 100 : 50}%`;
-  // Lowest and highest include this month, so the dot never sits outside the labelled range.
+  // A month still filling in can't be the lowest yet, but it can already be the highest.
+  const lo = partial ? t.min : Math.min(t.min, total), hi = Math.max(t.max, total);
+  const at = (v: number) => `${hi > lo ? Math.max(0, ((v - lo) / (hi - lo)) * 100) : 50}%`;
   const label = `This month ${ils(total)}${partial ? ' so far' : ''}. Your months run from ${ils(lo)} to ${ils(hi)}, usually ${ils(t.median)}.`;
   return h('div', { class: 'range' },
     h('div', { class: 'range-track', role: 'img', 'aria-label': label },
