@@ -1,5 +1,6 @@
 import type { Group, Transaction } from '../types';
 import { daysInMonth, posted, round2, sumAmt, sumBy, type MonthData, type Row } from './prep';
+import { sameDayPrev } from './stats';
 
 export interface SplitRow { group: Group; total: number; share: number }
 export interface CategoryRow {
@@ -27,7 +28,7 @@ export function split(md: MonthData): SplitRow[] {
 export function byCategory(md: MonthData): CategoryRow[] {
   const p = posted(md.rows);
   const total = sumAmt(p);
-  const prevBy = new Map(sumBy(posted(md.prev), (r) => r.category));
+  const prevBy = new Map(sumBy(posted(sameDayPrev(md)), (r) => r.category));
   return sumBy(p, (r) => r.category)
     .filter(([, t]) => t > 0)
     .map(([category, t]) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { byCategory, cards, daily, monthly, split } from '../../src/insights/breakdowns';
 import { prepMonth } from '../../src/insights/prep';
+import { historyTx } from '../helpers/history';
 import { sampleTx } from '../helpers/tx';
 
 const md = () => prepMonth(sampleTx(), new Map());
@@ -23,6 +24,19 @@ describe('byCategory', () => {
       category: 'Restaurants & cafés', total: 100, share: 0.095, count: 2, group: 'Optional',
       who: [['Bar', 60], ['Cafe', 40]], prevTotal: 50, delta: 50,
     });
+  });
+});
+
+describe('byCategory in a partial month', () => {
+  it('compares with the previous month cut at the same day of the month', () => {
+    const cats = byCategory(prepMonth(historyTx(), new Map(), '2026-11'));
+    // November runs to the 10th: October up to the 10th had groceries ₪200 and one café visit ₪50.
+    expect(cats.find((c) => c.category === 'Groceries')).toMatchObject({ prevTotal: 200, delta: -50 });
+    expect(cats.find((c) => c.category === 'Restaurants & cafés')).toMatchObject({ prevTotal: 50, delta: -20 });
+  });
+  it('compares a complete month with the whole previous month', () => {
+    const cats = byCategory(prepMonth(historyTx(), new Map(), '2026-10'));
+    expect(cats.find((c) => c.category === 'Restaurants & cafés')).toMatchObject({ prevTotal: 50, delta: 50 });
   });
 });
 

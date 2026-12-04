@@ -173,10 +173,21 @@ export function categoryTrends(tx: Transaction[], rules: MerchantRules): Map<str
   ]));
 }
 
+/**
+ * The previous saved month's rows as a baseline. While the selected month is partial it is cut at the same
+ * day of the month (the cutoff topMovers uses), so 10 days are not compared with a whole month.
+ */
+export function sameDayPrev(md: MonthData): Row[] {
+  const fresh = freshness(md);
+  if (!md.prevMonth || !fresh.partial || fresh.lastDay <= 0) return md.prev;
+  const cutoff = Math.min(fresh.lastDay, daysInMonth(md.prevMonth));
+  return md.prev.filter((r) => dayOf(r.date) <= cutoff);
+}
+
 export function visitsVsBasket(md: MonthData, category: string): VB | null {
   if (!md.prevMonth) return null; // "previous" = the previous saved month, even across a gap
   const now = purchases(md.rows).filter((r) => r.category === category);
-  const prev = purchases(md.prev).filter((r) => r.category === category);
+  const prev = purchases(sameDayPrev(md)).filter((r) => r.category === category);
   if (!prev.length) return null;
   const sumNow = sumAmt(now);
   const sumPrev = sumAmt(prev);

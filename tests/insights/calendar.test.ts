@@ -53,6 +53,11 @@ describe('records', () => {
   it('finds the longest no-spend streak in any month', () => {
     expect(byKey('2026-11').get('longest-no-spend')).toMatchObject({ value: '21 days', month: '2026-08', isNew: false });
   });
+  it('adds the year to the streak dates when they are not from the current year', () => {
+    const streak = (today: string) => records(historyTx(), none, '2026-11', new Date(today)).find((r) => r.key === 'longest-no-spend')!.detail;
+    expect(streak('2026-12-04')).toBe('11 Aug – 31 Aug');
+    expect(streak('2027-01-04')).toBe('11 Aug – 31 Aug 2026');
+  });
   it('breaks ties by the earliest date whatever the input order', () => {
     const a = tx({ date: '2026-09-05', merchant: 'Early', amount_ils: 500 });
     const b = tx({ date: '2026-10-05', merchant: 'Late', amount_ils: 500 });
@@ -71,6 +76,15 @@ describe('records', () => {
     const r = new Map(records(t, none, '2026-10').map((x) => [x.key, x]));
     expect(r.get('cheapest-groceries')).toMatchObject({ value: '₪100', month: '2026-08' });
     expect(r.get('lowest-eating-out')).toMatchObject({ value: '₪50', month: '2026-09' });
+  });
+  it('flags nothing as new with a single month of data', () => {
+    const one = historyTx().filter((t) => t.month === '2026-10');
+    expect(records(one, none, '2026-10').filter((r) => r.isNew)).toEqual([]);
+  });
+  it('flags a record as new only when it beats a value from an earlier month', () => {
+    const r = byKey('2026-08');
+    expect(r.get('lowest-month')).toMatchObject({ month: '2026-08', isNew: false });
+    expect(r.get('longest-no-spend')).toMatchObject({ month: '2026-08', isNew: false });
   });
   it('has no records without data', () => {
     expect(records([], none, '2026-11')).toEqual([]);

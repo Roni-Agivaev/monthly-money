@@ -1,6 +1,7 @@
 import { recurringKind } from '../domain/classify';
 import { dayLabel } from '../lib/format';
 import { purchases, round2, sumAmt, sumBy, type MonthData } from './prep';
+import { isInstallment } from './recurring';
 
 /** A piece of a detail line: plain text, a name the UI isolates in <bdi>, or a shekel amount. */
 export type DetailPart = { text: string } | { name: string } | { amount: number };
@@ -24,7 +25,8 @@ const EATING_OUT = 'Restaurants & cafés';
 
 export function cut(md: MonthData): CutItem[] {
   const buys = purchases(md.rows);
-  const opt = buys.filter((r) => r.group === 'Optional');
+  // Installment payments are part of an older purchase, so they are neither one-offs nor habits.
+  const opt = buys.filter((r) => r.group === 'Optional' && !isInstallment(r));
   const out: CutItem[] = [];
 
   for (const r of opt) {

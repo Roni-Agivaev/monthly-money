@@ -14,3 +14,6 @@ export const money = (amount: number, currency: string): string =>
   currency === '₪' ? ils2(amount) : (amount < 0 ? '−' : '') + currency + fTrim(Math.abs(amount));
 export const dayLabel = (iso: string): string => fDay(new Date(iso + 'T00:00:00Z'));
 export const monthLabel = (month: string): string => fMonth(new Date(month + '-01T00:00:00Z'));
+/** "3 – 9 Aug"-style range of two dates, with the year added when it is not `currentYear`. */
+export const dayRange = (from: string, to: string, currentYear: number): string =>
+  `${dayLabel(from)} – ${dayLabel(to)}` + (Number(to.slice(0, 4)) === currentYear ? '' : ` ${to.slice(0, 4)}`);

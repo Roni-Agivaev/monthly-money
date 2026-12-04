@@ -53,6 +53,9 @@ describe('recurring', () => {
     ];
     expect(stateOf(t, 'CLAUDE.AI')).toMatchObject({ state: 'new', amount: 70, prevAmount: null });
   });
+  it('never marks new in the first saved month', () => {
+    expect(stateOf(data(), 'NETFLIX.COM', '2026-09')).toMatchObject({ state: 'active', amount: 50 });
+  });
   it('takes the kind from the latest row by date', () => {
     const t = [
       tx({ date: '2026-11-03', merchant: 'Gym', category: 'Leisure & sport', tx_type: 'הוראת קבע', amount_ils: 200 }),
@@ -102,6 +105,24 @@ describe('installments', () => {
   });
   it('is empty when nothing matches', () => {
     expect(installments(data(), '2026-09')).toEqual([]);
+  });
+  it("falls back to last month's row when this month's payment has not posted in a partial month", () => {
+    const t = [
+      tx({ date: '2026-10-05', merchant: 'Sofa', tx_type: 'תשלומים', notes: 'תשלום 2 מתוך 10', amount_ils: 500 }),
+      tx({ date: '2026-10-28', merchant: 'Super', category: 'Groceries', amount_ils: 10 }),
+      tx({ date: '2026-11-03', merchant: 'Desk', tx_type: 'תשלום 1 מתוך 2', amount_ils: 40 }),
+    ];
+    expect(installments(t, '2026-11')).toEqual([
+      { merchant: 'Sofa', paymentNo: 2, of: 10, amount: 500, remaining: 8, owed: 4000, endsMonth: '2027-06' },
+      { merchant: 'Desk', paymentNo: 1, of: 2, amount: 40, remaining: 1, owed: 40, endsMonth: '2026-12' },
+    ]);
+    const ahead = installmentsAhead(installments(t, '2026-11'));
+    expect(ahead[0]).toEqual({ month: '2026-12', total: 540 });
+    expect(ahead[6]).toEqual({ month: '2027-06', total: 500 });
+    expect(ahead[7]).toEqual({ month: '2027-07', total: 0 });
+    // A complete month does not fall back: the plan really did not charge.
+    const done = [...t, tx({ date: '2026-11-29', merchant: 'Super', category: 'Groceries', amount_ils: 10 })];
+    expect(installments(done, '2026-11').map((x) => x.merchant)).toEqual(['Desk']);
   });
   it('projects the next 12 months of payments', () => {
     const ahead = installmentsAhead(installments(data(), '2026-11'));

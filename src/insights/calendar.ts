@@ -1,4 +1,4 @@
-import { dayLabel, ils, monthLabel } from '../lib/format';
+import { dayLabel, dayRange, ils, monthLabel } from '../lib/format';
 import type { MerchantRules, Transaction } from '../types';
 import { daysInMonth, posted, prepMonth, purchases, sumAmt, toRows, type MonthData } from './prep';
 import { lastDataDay, monthTotals } from './stats';
@@ -62,13 +62,17 @@ export function calendar(md: MonthData): Calendar {
 const lowest = <T>(items: T[], score: (x: T) => number): T | undefined =>
   items.reduce<T | undefined>((b, x) => (b === undefined || score(x) < score(b) ? x : b), undefined);
 
-export function records(tx: Transaction[], rules: MerchantRules, month: string): RecordItem[] {
+/** A record plus the months it was chosen from, so "new" can require beating an earlier month. */
+type Candidate = Omit<RecordItem, 'isNew'> & { from: string[] };
+
+export function records(tx: Transaction[], rules: MerchantRules, month: string, today: Date = new Date()): RecordItem[] {
   const rows = toRows(tx, rules);
   const complete = monthTotals(tx, rules).filter((m) => m.complete);
-  const out: Omit<RecordItem, 'isNew'>[] = [];
+  const out: Candidate[] = [];
   const monthRecord = (key: string, label: string, pick: (m: string) => number, best: 'low' | 'high', include: (m: string) => boolean = () => true) => {
-    const m = lowest(complete.filter((c) => include(c.month)).map((c) => ({ month: c.month, v: pick(c.month) })), (x) => (best === 'low' ? x.v : -x.v));
-    if (m) out.push({ key, label, value: ils(m.v), detail: monthLabel(m.month), month: m.month });
+    const pool = complete.filter((c) => include(c.month));
+    const m = lowest(pool.map((c) => ({ month: c.month, v: pick(c.month) })), (x) => (best === 'low' ? x.v : -x.v));
+    if (m) out.push({ key, label, value: ils(m.v), detail: monthLabel(m.month), month: m.month, from: pool.map((c) => c.month) });
   };
   const totalOf = (m: string) => complete.find((c) => c.month === m)!.total;
   const categoryIn = (category: string) => (m: string) =>
@@ -79,8 +83,9 @@ export function records(tx: Transaction[], rules: MerchantRules, month: string):
   monthRecord('highest-month', 'Highest month', totalOf, 'high');
 
   const buys = purchases(rows).sort((a, b) => a.date.localeCompare(b.date));
+  const buyMonths = buys.map((r) => r.month);
   const big = lowest(buys, (r) => -r.amt);
-  if (big) out.push({ key: 'biggest-purchase', label: 'Biggest single purchase', value: ils(big.amt), detail: `${big.merchant} · ${dayLabel(big.date)}`, month: big.month, name: big.merchant });
+  if (big) out.push({ key: 'biggest-purchase', label: 'Biggest single purchase', value: ils(big.amt), detail: `${big.merchant} · ${dayLabel(big.date)}`, month: big.month, name: big.merchant, from: buyMonths });
 
   const visits = new Map<string, { merchant: string; month: string; count: number }>();
   for (const r of buys) {
@@ -88,16 +93,17 @@ export function records(tx: Transaction[], rules: MerchantRules, month: string):
     visits.set(k, { merchant: r.merchant, month: r.month, count: (visits.get(k)?.count ?? 0) + 1 });
   }
   const most = lowest([...visits.values()].sort((a, b) => a.month.localeCompare(b.month)), (v) => -v.count);
-  if (most) out.push({ key: 'most-visits', label: 'Most visits to one place', value: `${most.count} visits`, detail: `${most.merchant} · ${monthLabel(most.month)}`, month: most.month, name: most.merchant });
+  if (most) out.push({ key: 'most-visits', label: 'Most visits to one place', value: `${most.count} visits`, detail: `${most.merchant} · ${monthLabel(most.month)}`, month: most.month, name: most.merchant, from: buyMonths });
 
   const months = [...new Set(rows.map((r) => r.month))].sort();
   const streak = lowest(months.map((m) => ({ month: m, s: calendar(prepMonth(tx, rules, m)).longestNoSpend })), (x) => -x.s.length);
   if (streak && streak.s.length) {
-    out.push({ key: 'longest-no-spend', label: 'Longest no-spend streak', value: `${streak.s.length} days`, detail: `${dayLabel(streak.s.from!)} – ${dayLabel(streak.s.to!)}`, month: streak.month });
+    out.push({ key: 'longest-no-spend', label: 'Longest no-spend streak', value: `${streak.s.length} days`, detail: dayRange(streak.s.from!, streak.s.to!, today.getUTCFullYear()), month: streak.month, from: months });
   }
 
   monthRecord('cheapest-groceries', 'Cheapest groceries month', categoryIn(GROCERIES), 'low', hasCategory(GROCERIES));
   monthRecord('lowest-eating-out', 'Lowest eating-out month', categoryIn(EATING_OUT), 'low', hasCategory(EATING_OUT));
 
-  return out.map((r) => ({ ...r, isNew: r.month === month }));
+  // New = set in the selected month AND it beat something from an earlier month (never in a first month).
+  return out.map(({ from, ...r }) => ({ ...r, isNew: months.length >= 2 && r.month === month && from.some((m) => m < r.month) }));
 }

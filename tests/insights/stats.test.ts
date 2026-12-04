@@ -134,9 +134,16 @@ describe('categoryTrends', () => {
 
 describe('visitsVsBasket', () => {
   it('splits the change into fewer visits and a smaller basket', () => {
-    expect(visitsVsBasket(md('2026-11'), 'Restaurants & cafés')).toEqual({
-      visitsNow: 1, visitsPrev: 2, avgNow: 30, avgPrev: 50, fromVisits: -50, fromBasket: -20, delta: -70,
+    expect(visitsVsBasket(md('2026-10'), 'Restaurants & cafés')).toEqual({
+      visitsNow: 2, visitsPrev: 1, avgNow: 50, avgPrev: 50, fromVisits: 50, fromBasket: 0, delta: 50,
     });
+  });
+  it('compares a partial month with the previous month cut at the same day', () => {
+    // November runs to the 10th, so October's café visit on the 20th is not counted.
+    expect(visitsVsBasket(md('2026-11'), 'Restaurants & cafés')).toEqual({
+      visitsNow: 1, visitsPrev: 1, avgNow: 30, avgPrev: 50, fromVisits: 0, fromBasket: -20, delta: -20,
+    });
+    expect(basketMovers(md('2026-11')).map((b) => [b.category, b.delta])).toEqual([['Groceries', -50]]);
   });
   it('adds up to the change in purchase totals', () => {
     const v = visitsVsBasket(md('2026-10'), 'Groceries')!;

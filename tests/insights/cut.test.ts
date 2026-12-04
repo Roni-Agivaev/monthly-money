@@ -35,6 +35,16 @@ describe('cut', () => {
   });
 });
 
+describe('cut and installments', () => {
+  it('leaves installment payments out of one-offs and habits', () => {
+    const plan = (date: string, notes: string) => tx({ date, merchant: 'Sofa', category: 'Home', tx_type: 'תשלומים', notes, amount_ils: 500 });
+    const t = [...sampleTx(), plan('2026-11-04', 'תשלום 3 מתוך 10'), plan('2026-11-06', 'תשלום 1 מתוך 4'),
+      tx({ date: '2026-11-07', merchant: 'Lamp', category: 'Home', tx_type: 'תשלומים', amount_ils: 300 })];
+    expect(cut(prepMonth(t, new Map())).map((c) => c.label)).not.toContain('Sofa');
+    expect(cut(prepMonth(t, new Map())).map((c) => c.label)).not.toContain('Lamp');
+  });
+});
+
 describe('subs', () => {
   it('lists active subscriptions first, then pending', () => {
     expect(subs(md())).toEqual([

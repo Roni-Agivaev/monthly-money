@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, ils, ils2, money, monthLabel, pct } from '../../src/lib/format';
+import { dayLabel, dayRange, ils, ils2, money, monthLabel, pct } from '../../src/lib/format';
 
 describe('format', () => {
   it('formats shekels', () => {
@@ -15,5 +15,9 @@ describe('format', () => {
     expect(pct(0.591)).toBe('59%');
     expect(dayLabel('2026-11-05')).toBe('5 Nov');
     expect(monthLabel('2026-11')).toBe('November 2026');
+  });
+  it('adds the year to a day range only when it is not the current year', () => {
+    expect(dayRange('2026-08-03', '2026-08-23', 2026)).toBe('3 Aug – 23 Aug');
+    expect(dayRange('2026-08-03', '2026-08-23', 2027)).toBe('3 Aug – 23 Aug 2026');
   });
 });

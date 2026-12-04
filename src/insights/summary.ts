@@ -1,4 +1,5 @@
 import { daysInMonth, posted, purchases, round2, round4, sumAmt, sumBy, type MonthData } from './prep';
+import { freshness } from './stats';
 
 export interface PendingItem { merchant: string; amount: number; currency: string }
 
@@ -28,9 +29,9 @@ export function summary(md: MonthData): Summary | null {
   const p = posted(md.rows);
   const total = sumAmt(p);
   const monthDays = daysInMonth(md.month);
-  const lastDay = Math.max(0, ...md.rows.map((r) => Number(r.date.slice(8, 10))));
-  const isLatest = md.month === md.months[md.months.length - 1];
-  const days = isLatest && lastDay < monthDays - 3 ? lastDay : monthDays;
+  // Same definition of "partial" as freshness(): posted rows only, so a pending row does not stretch the month.
+  const fresh = freshness(md);
+  const days = fresh.partial ? fresh.lastDay : monthDays;
 
   const cats = sumBy(p, (r) => r.category);
   const topCategory = cats.length ? cats[0][0] : null;

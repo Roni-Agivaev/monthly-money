@@ -32,7 +32,9 @@ export const getEpoch = (): number => epoch;
 export const getState = (): State => state;
 
 export function setState(patch: Partial<State>): void {
-  state = { ...state, ...patch };
+  // A day filter belongs to its month: a different month clears it.
+  const monthChanged = 'month' in patch && patch.month !== state.month;
+  state = { ...state, ...patch, ...(monthChanged && !('day' in patch) ? { day: null } : {}) };
   listeners.forEach((f) => f());
 }
 
