@@ -11,6 +11,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 /** Survive re-renders: whether the form is open while a target exists, and the last save error. */
 let editing = false;
 let lastError = '';
+let draft = ''; // what was typed, kept when an error redraws the card
 
 function ring(share: number, over: boolean, label: string): SVGSVGElement {
   const r = 34, c = 2 * Math.PI * r;
@@ -34,7 +35,8 @@ function form(month: string, suggestion: number | null, current: number | null):
   const input = h('input', {
     id: 'target-input', class: 'field num', type: 'text', inputmode: 'numeric', autocomplete: 'off',
     'aria-label': 'Monthly target in shekels', placeholder: suggestion ? String(suggestion) : '7000',
-    value: current ? String(current) : '',
+    value: draft || (current ? String(current) : ''),
+    oninput: (e: Event) => { draft = (e.target as HTMLInputElement).value; },
   });
   const save = async (amount: number, btn: HTMLButtonElement) => {
     if (!Number.isInteger(amount) || amount < MIN || amount > MAX) {
@@ -47,6 +49,7 @@ function form(month: string, suggestion: number | null, current: number | null):
       await saveTarget(month, amount);
       lastError = '';
       editing = false;
+      draft = '';
       setState({});
     } catch (e) {
       lastError = `Couldn't save that. ${errorText(e)}`;
@@ -65,7 +68,7 @@ function form(month: string, suggestion: number | null, current: number | null):
         `Set ${ils(suggestion)}`)
       : null,
     h('span', { class: 't-own' }, suggestion && !current ? h('span', { class: 'muted' }, 'or your own') : null, input, setBtn),
-    current ? h('button', { type: 'button', class: 'linkish', onclick: () => { editing = false; lastError = ''; setState({}); } }, 'Cancel') : null);
+    current ? h('button', { type: 'button', class: 'linkish', onclick: () => { editing = false; lastError = ''; draft = ''; setState({}); } }, 'Cancel') : null);
 }
 
 /** The monthly target: a ring against it, or a one-tap way to set one. */
@@ -78,7 +81,7 @@ export function targetCard(st: State, month: string, total: number, fresh: { par
     return h('section', { class: 'card target', id: 'target' },
       h('h2', {}, target === null ? 'Set a monthly target' : 'Change your target'),
       h('p', { class: 'muted t-why' }, target === null
-        ? `Pick a number to aim for. ${suggestion ? 'The suggestion comes from your own months.' : ''} The app checks it for you every month.`
+        ? `Pick a number to aim for.${suggestion ? ' The suggestion comes from your own months.' : ''} The app checks it for you every month.`
         : `The new number counts from ${month === st.month || st.month === null ? 'this month' : 'the month you are looking at'} on; earlier months keep theirs.`),
       form(month, suggestion, target), err);
   }
