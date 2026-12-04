@@ -1,3 +1,4 @@
+import type { Target } from '../insights/target';
 import type { MerchantRules, Transaction } from '../types';
 
 export type Tab = 'overview' | 'insights' | 'transactions';
@@ -11,15 +12,20 @@ export interface State {
   card: string | null;
   day: string | null; // YYYY-MM-DD drill-down
   merchant: string | null; // exact merchant drill-down
+  maxAmount: number | null; // only purchases under this ₪ amount
+  weekday: number | null; // 0 = Sunday
   query: string;
   sort: 'date' | 'amount';
+  targets: Target[];
+  ratings: Map<string, boolean>; // transaction id → worth it?
   loading: boolean;
   error: string | null;
 }
 
 const initial = (): State => ({
   tx: [], rules: new Map(), month: null, tab: 'overview', category: null, card: null,
-  day: null, merchant: null, query: '', sort: 'date', loading: false, error: null,
+  day: null, merchant: null, maxAmount: null, weekday: null, query: '', sort: 'date',
+  targets: [], ratings: new Map(), loading: false, error: null,
 });
 
 let state = initial();

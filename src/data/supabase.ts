@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import type { Target } from '../insights/target';
 import type { MerchantRules, Transaction } from '../types';
 import { AuthExpiredError, isAuthFailure, sessionError } from './authError';
 
@@ -84,5 +85,37 @@ export async function setMerchantRule(merchant: string, subscription: boolean | 
   const { error, status } = subscription === null
     ? await supabase.from('merchant_rules').delete().eq('merchant', merchant)
     : await supabase.from('merchant_rules').upsert({ user_id, merchant, subscription }, { onConflict: 'user_id,merchant' });
+  check(error, status);
+}
+
+export async function fetchTargets(): Promise<Target[]> {
+  const { data, error, status } = await supabase.from('targets').select('month_from,amount').order('month_from');
+  check(error, status);
+  return (data ?? []).map((r) => ({ month_from: r.month_from as string, amount: Number(r.amount) }));
+}
+
+export async function upsertTarget(month_from: string, amount: number): Promise<void> {
+  const user_id = await userId();
+  const { error, status } = await supabase.from('targets').upsert({ user_id, month_from, amount }, { onConflict: 'user_id,month_from' });
+  check(error, status);
+}
+
+export async function fetchRatings(): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  for (let from = 0; ; from += PAGE) {
+    const { data, error, status } = await supabase.from('ratings').select('tx_id,worth').order('tx_id').range(from, from + PAGE - 1);
+    check(error, status);
+    const rows = data ?? [];
+    for (const r of rows) out.set(r.tx_id as string, r.worth as boolean);
+    if (rows.length < PAGE) return out;
+  }
+}
+
+/** null clears the rating. */
+export async function setRatingDb(tx_id: string, worth: boolean | null): Promise<void> {
+  const user_id = await userId();
+  const { error, status } = worth === null
+    ? await supabase.from('ratings').delete().eq('tx_id', tx_id)
+    : await supabase.from('ratings').upsert({ user_id, tx_id, worth, updated_at: new Date().toISOString() }, { onConflict: 'user_id,tx_id' });
   check(error, status);
 }

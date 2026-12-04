@@ -40,3 +40,35 @@ create policy "own merchant rules" on public.merchant_rules
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
+-- Monthly target: applies from month_from until a later target replaces it.
+create table if not exists public.targets (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  month_from text not null check (month_from ~ '^\d{4}-\d{2}$'),
+  amount numeric not null check (amount > 0),
+  primary key (user_id, month_from)
+);
+
+-- "Worth it?" ratings, keyed by the transaction id (stable across re-imports).
+create table if not exists public.ratings (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  tx_id text not null,
+  worth boolean not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, tx_id)
+);
+
+alter table public.targets enable row level security;
+alter table public.ratings enable row level security;
+
+drop policy if exists "own targets" on public.targets;
+create policy "own targets" on public.targets
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists "own ratings" on public.ratings;
+create policy "own ratings" on public.ratings
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));

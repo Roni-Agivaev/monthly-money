@@ -39,3 +39,20 @@ describe('drill-down filters', () => {
     expect(getState()).toMatchObject({ day: null, merchant: null });
   });
 });
+
+describe('home page state', () => {
+  it('starts with no target, no ratings and no amount or weekday filter', () => {
+    resetState();
+    const s = getState();
+    expect(s.targets).toEqual([]);
+    expect(s.ratings.size).toBe(0);
+    expect(s.maxAmount).toBeNull();
+    expect(s.weekday).toBeNull();
+  });
+  it('keeps the amount and weekday filters across month changes', () => {
+    resetState();
+    setState({ month: '2026-11', maxAmount: 50, weekday: 4 });
+    setState({ month: '2026-10' });
+    expect(getState()).toMatchObject({ maxAmount: 50, weekday: 4 });
+  });
+});
