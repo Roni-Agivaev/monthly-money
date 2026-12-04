@@ -1,0 +1,127 @@
+/* Insights tab. Phone: one column in reading order. From 960px: two columns. */
+.ins { display: flex; flex-direction: column; gap: 16px; }
+.ins-col { display: contents; }
+.ins-twists { order: 1; } .ins-baskets { order: 2; } .ins-categories { order: 3; } .ins-calendar { order: 4; }
+.ins-recurring { order: 5; } .ins-installments { order: 6; } .ins-monthly { order: 7; } .ins-fame { order: 8; }
+@media (min-width: 960px) {
+  .ins { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .ins-col { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+}
+
+.ins section h2 { margin-bottom: 6px; }
+.ins section h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 2px; }
+.ins-intro, .ins-empty, .ins-hint { font-size: 13px; margin: 0 0 10px; }
+.ins-empty { margin: 0; }
+.ins-hint { margin: 6px 0 0; }
+.ins .legend-inline { margin: 0 0 10px; }
+.ins-list { list-style: none; margin: 0; padding: 0; }
+.ins-list > li + li { border-top: 1px solid var(--line); }
+
+/* A tappable row: name and value on top, then the mark. */
+.ins-row { background: none; border: 0; text-align: left; cursor: pointer; font: inherit; color: inherit;
+  padding: 12px 6px; margin: 0 -6px; width: calc(100% + 12px); border-radius: 12px; min-height: 44px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+.ins-row:hover { background: color-mix(in srgb, var(--violet) 6%, transparent); }
+.ins-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.ins-name .dot { margin-right: 8px; vertical-align: 1px; }
+.ins-name .badge { font-size: 12px; padding: 2px 8px 2px 6px; margin-left: 6px; vertical-align: 1px; }
+.ins-name .badge .icon { width: 13px; height: 13px; }
+.ins-val { white-space: nowrap; text-align: right; font-size: 14px; }
+.ins-val b { font-weight: 600; }
+.ins-delta { display: inline-flex; align-items: center; gap: 1px; font-weight: 500; vertical-align: -2px; }
+.ins-delta .icon { width: 14px; height: 14px; }
+
+
+.nowrap { white-space: nowrap; }
+
+/* Plot twists: diverging bars centred on zero. */
+.twist .ins-val { font-size: 13px; color: var(--muted); }
+.twist .ins-val b { font-size: 15px; }
+.diverge { grid-column: 1 / -1; position: relative; display: block; height: 10px; border-radius: 5px;
+  background: color-mix(in srgb, var(--violet) 7%, transparent); }
+.diverge::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px;
+  border-radius: 1px; background: var(--muted); opacity: .55; }
+.diverge-bar { position: absolute; top: 0; bottom: 0; }
+.diverge-bar.pos { left: 50%; border-radius: 0 5px 5px 0; }
+.diverge-bar.neg { right: 50%; border-radius: 5px 0 0 5px; }
+
+/* Trips vs baskets: a two-part diverging bar. */
+.vb-row { grid-template-columns: minmax(0, 1fr); }
+.vb-text { line-height: 1.45; text-wrap: wrap; }
+.vb-text b { font-weight: 600; }
+.vb-part { position: absolute; top: 0; bottom: 0; }
+.vb-part.trips, .vb-key.trips { background: var(--violet); }
+.vb-part.basket, .vb-key.basket { background: var(--teal); }
+.vb-key { display: inline-block; width: 12px; height: 8px; border-radius: 2px; }
+
+/* Categories */
+.cat-marks { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+.cat-marks .track { flex: 1; }
+.cat-row .spark { flex: none; display: block; overflow: visible; }
+.cat-row .cat-who { grid-area: auto; grid-column: 1 / -1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Spending calendar */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 4px 0 14px; padding: 0; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 12px; border-radius: 999px; font-size: 13px;
+  background: color-mix(in srgb, var(--violet) 8%, transparent); color: var(--fg); }
+.chip b { font-weight: 600; }
+.chip .icon { width: 15px; height: 15px; }
+.chip-streak { background: color-mix(in srgb, var(--gold) 16%, transparent); }
+.chip-streak .icon { color: var(--gold-text); }
+.cal { container-type: inline-size; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.cal-head { margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); text-align: center; }
+.cal-day { position: relative; aspect-ratio: 1; min-height: 40px; border-radius: 10px; border: 1px solid transparent;
+  padding: 3px 5px; font: inherit; color: var(--fg); text-align: left; display: flex; flex-direction: column; justify-content: space-between; }
+button.cal-day { cursor: pointer; }
+button.cal-day:hover { border-color: var(--violet-text); }
+.cal-n { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.cal-amt { display: none; font-size: 11px; font-weight: 500; line-height: 1.1; align-self: flex-end; }
+@container (min-width: 430px) { .cal-amt { display: block; } .cal-day { aspect-ratio: 1.15; } }
+.cal-day.l0 { border-color: var(--line); background: transparent; }
+.cal-day.l1 { background: color-mix(in srgb, var(--violet) 14%, var(--card)); }
+.cal-day.l2 { background: color-mix(in srgb, var(--violet) 32%, var(--card)); }
+.cal-day.l3 { background: color-mix(in srgb, var(--violet) 55%, var(--card)); }
+.cal-day.l4 { background: var(--violet-text); color: var(--card); }
+.cal-day.future { color: var(--muted); border: 1px dashed var(--line);
+  background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 10%, transparent) 5px 6px); }
+.cal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; font-size: 13px; margin: 12px 0 0; }
+.cal-key { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; }
+.cal-key .cal-day { width: 12px; height: 12px; min-height: 0; aspect-ratio: auto; padding: 0; border-radius: 3px; }
+.cal-key .cal-day:first-of-type { margin-left: 3px; }
+.cal-key .cal-day:last-of-type { margin-right: 3px; }
+
+/* Bills & subscriptions, installments */
+.rec-total { margin: 0 0 12px; font-size: 15px; }
+.rec-total b { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.rec-groups { display: grid; gap: 14px; }
+.rec-row, .inst-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 0; }
+.rec-name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.rec-row > :nth-child(2), .inst-row > :nth-child(2) { white-space: nowrap; text-align: right; }
+.rec-badges { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.rec-badges:empty { display: none; }
+.rec-row.stopped .rec-name { color: var(--muted); }
+.badge-down { color: var(--ok); background: color-mix(in srgb, var(--ok) 11%, transparent); }
+.inst-chart { min-height: 116px; margin: 0 0 6px; }
+.inst-meta { grid-column: 1 / -1; font-size: 13px; }
+
+/* Month over month */
+.mb-chart { min-height: 240px; }
+.chart svg.mb { cursor: pointer; }
+.mb-bar { opacity: .38; }
+.mb-bar.sel { opacity: 1; }
+.mb-bar.partial rect:not(.mb-outline) { fill-opacity: .55; }
+.mb-outline { fill: none; stroke: var(--violet-text); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.mb-usual { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.axis text.mb-sel { fill: var(--fg); font-weight: 600; }
+
+/* Hall of fame */
+.fame-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; align-items: center; }
+.fame-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.fame-label .icon { width: 17px; height: 17px; color: var(--gold-text); }
+.fame-val { text-align: right; white-space: nowrap; font-weight: 600; }
+.fame-detail { font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+.fame-row .badge { justify-self: end; font-size: 12px; padding: 2px 9px; }
+
+/* The shared "New" badge measures 4.49:1 on a white card; a lighter tint here lifts it past 4.5. */
+.ins .badge-new { background: color-mix(in srgb, var(--teal) 9%, transparent); }

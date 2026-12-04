@@ -1,6 +1,6 @@
 import * as d3 from 'd3';
-import type { DayRow, SplitRow } from '../insights/breakdowns';
-import { addMonths, type Pace, type PacePoint } from '../insights/stats';
+import type { SplitRow } from '../insights/breakdowns';
+import { addMonths, type MonthTotalRow, type Pace, type PacePoint } from '../insights/stats';
 import { dayLabel, ils, pct } from '../lib/format';
 import type { Group } from '../types';
 import { h } from './dom';
@@ -14,31 +14,6 @@ export const GROUP_COLOR: Record<Group, string> = {
 function base(w: number, h: number, label: string) {
   return d3.create('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', w).attr('height', h)
     .attr('role', 'img').attr('aria-label', label);
-}
-
-export function dailyChart(days: DayRow[], w: number): SVGSVGElement {
-  const h = 200, m = { t: 22, r: 6, b: 24, l: 6 };
-  const svg = base(w, h, 'Spending per day');
-  const x = d3.scaleBand<string>().domain(days.map((d) => d.date)).range([m.l, w - m.r]).padding(0.25);
-  const y = d3.scaleLinear().domain([0, Math.max(1, d3.max(days, (d) => d.total) ?? 1)]).nice().range([h - m.b, m.t]);
-  const top = new Set([...days].filter((d) => d.total > 0).sort((a, b) => b.total - a.total).slice(0, 3).map((d) => d.date));
-  const val = (d: DayRow) => Math.max(0, d.total);
-
-  svg.append('g').selectAll('rect').data(days).join('rect')
-    .attr('x', (d) => x(d.date)!).attr('width', x.bandwidth())
-    .attr('y', (d) => y(val(d))).attr('height', (d) => y(0) - y(val(d))).attr('rx', 2)
-    .style('fill', (d) => (top.has(d.date) ? 'var(--violet)' : 'color-mix(in srgb, var(--violet) 35%, transparent)'))
-    .append('title').text((d) => `${dayLabel(d.date)}: ${ils(d.total)}${d.biggest ? ` — biggest: ${d.biggest.merchant} ${ils(d.biggest.amount)}` : ''}`);
-
-  svg.append('g').selectAll('text').data(days.filter((d) => top.has(d.date))).join('text')
-    .attr('class', 'anno').attr('text-anchor', 'middle')
-    .attr('x', (d) => x(d.date)! + x.bandwidth() / 2).attr('y', (d) => y(d.total) - 6).text((d) => ils(d.total));
-
-  const ticks = days.filter((_, i) => i === 0 || (i + 1) % 7 === 0).map((d) => d.date);
-  svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${h - m.b})`)
-    .call(d3.axisBottom(x).tickValues(ticks).tickFormat((d) => dayLabel(d)).tickSize(0).tickPadding(8))
-    .call((g) => g.select('.domain').remove());
-  return svg.node()!;
 }
 
 export interface ScrubOptions {
@@ -203,5 +178,129 @@ export function ringChart(parts: SplitRow[], size: number, centre: { value: stri
     .attr('d', (d) => arc(d) ?? '').style('fill', (d) => GROUP_COLOR[d.data.group]);
   g.append('text').attr('class', 'ring-value').attr('text-anchor', 'middle').attr('y', 2).text(centre.value);
   g.append('text').attr('class', 'ring-label').attr('text-anchor', 'middle').attr('y', 20).text(centre.label);
+  return svg.node()!;
+}
+
+const monthYear = d3.utcFormat('%b %Y');
+const shortMY = (month: string) => monthYear(monthDate(month));
+
+/** Stack order, bottom to top. */
+const STACK: Group[] = ['Essentials', 'Recurring', 'Optional'];
+
+/**
+ * A category's total in every saved month: a 72x22 line in its group colour with the selected month's dot.
+ * The first and last month values are in the label, so the trend reads without the picture.
+ */
+export function trendSpark(points: { month: string; total: number }[], current: string, color: string, name: string): SVGSVGElement {
+  const W = 72, H = 22, pad = 3;
+  const first = points[0], last = points[points.length - 1];
+  const label = `${name} by month: ${ils(first.total)} in ${shortMY(first.month)}, ${ils(last.total)} in ${shortMY(last.month)}`;
+  const svg = base(W, H, label).attr('class', 'spark');
+  svg.append('title').text(label);
+  const x = d3.scaleLinear().domain([0, Math.max(1, points.length - 1)]).range([pad, W - pad]);
+  const lo = Math.min(0, d3.min(points, (p) => p.total) ?? 0);
+  const hi = Math.max(1, d3.max(points, (p) => p.total) ?? 1);
+  const y = d3.scaleLinear().domain([lo, hi]).range([H - pad, pad]);
+  const line = d3.line<{ total: number }>().x((_, i) => x(i)).y((p) => y(p.total));
+  svg.append('path').attr('d', line(points) ?? '').attr('fill', 'none').style('stroke', color)
+    .attr('stroke-width', 1.5).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round');
+  const i = points.findIndex((p) => p.month === current);
+  if (i >= 0) svg.append('circle').attr('cx', x(i)).attr('cy', y(points[i].total)).attr('r', 3.25)
+    .style('fill', color).style('stroke', 'var(--card)').attr('stroke-width', 1.5);
+  return svg.node()!;
+}
+
+export interface MonthBarsOptions {
+  selected: string;
+  /** The usual (median) month, drawn as a dashed rule. */
+  usual: number | null;
+  onPick: (month: string) => void;
+}
+
+/** "Month over month": stacked group bars, each labelled with its total; tap, click or Enter selects a month. */
+export function monthBars(rows: MonthTotalRow[], o: MonthBarsOptions, w: number): HTMLElement {
+  const H = 220, m = { t: 24, r: o.usual !== null ? 46 : 6, b: 40, l: 6 };
+  const x = d3.scaleBand<string>().domain(rows.map((r) => r.month)).range([m.l, w - m.r]).paddingInner(0.3).paddingOuter(0.15);
+  const top = Math.max(1, d3.max(rows, (r) => r.total) ?? 0, o.usual ?? 0);
+  const y = d3.scaleLinear().domain([0, top]).nice(4).range([H - m.b, m.t]);
+  const bw = x.bandwidth();
+  const compact = bw < 46;
+  const fmt = (v: number) => (compact && Math.abs(v) >= 1000 ? `₪${d3.format('.1f')(v / 1000)}k` : ils(v));
+
+  const label = 'Monthly totals: ' + rows.map((r) => `${shortMY(r.month)} ${ils(r.total)}${r.complete ? '' : ' so far'}`).join(', ')
+    + (o.usual !== null ? `; usual ${ils(o.usual)}` : '');
+  const svg = base(w, H, label);
+  svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--line)');
+
+  const bars = svg.append('g');
+  const labels = svg.append('g');
+  const axis = svg.append('g').attr('class', 'axis');
+  for (const r of rows) {
+    const sel = r.month === o.selected;
+    const g = bars.append('g').attr('class', `mb-bar${sel ? ' sel' : ''}${r.complete ? '' : ' partial'}`);
+    const x0 = x(r.month)!;
+    let acc = 0;
+    for (const grp of STACK) {
+      const v = Math.max(0, r.byGroup[grp]);
+      if (!v) continue;
+      g.append('rect').attr('x', x0).attr('width', bw).attr('y', y(acc + v)).attr('height', Math.max(0, y(acc) - y(acc + v)))
+        .style('fill', GROUP_COLOR[grp]).style('stroke', 'var(--card)').attr('stroke-width', 1);
+      acc += v;
+    }
+    if (!r.complete) g.append('rect').attr('class', 'mb-outline').attr('x', x0 + 0.75).attr('width', bw - 1.5)
+      .attr('y', y(acc) + 0.75).attr('height', Math.max(0, y(0) - y(acc) - 1.5));
+    labels.append('text').attr('class', `anno halo${sel ? '' : ' muted'}`).attr('text-anchor', 'middle')
+      .attr('x', x0 + bw / 2).attr('y', y(Math.max(0, r.total)) - 6).text(fmt(r.total));
+    axis.append('text').attr('class', sel ? 'mb-sel' : null).attr('text-anchor', 'middle').attr('x', x0 + bw / 2).attr('y', H - m.b + 16)
+      .text(shortMonth(monthDate(r.month)));
+    if (!r.complete) axis.append('text').attr('text-anchor', 'middle').attr('x', x0 + bw / 2).attr('y', H - m.b + 30).text('so far');
+  }
+
+  if (o.usual !== null) {
+    svg.append('line').attr('class', 'mb-usual').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(o.usual)).attr('y2', y(o.usual));
+    svg.append('text').attr('class', 'anno muted').attr('x', w - m.r + 6).attr('y', y(o.usual) + 4).text('usual');
+  }
+
+  const readout = h('p', { class: 'readout num', 'aria-live': 'polite' });
+  const show = (r: MonthTotalRow) => readout.replaceChildren(h('b', {}, shortMY(r.month)), ` · ${ils(r.total)}${r.complete ? '' : ' so far'}`,
+    ...STACK.slice().reverse().map((g) => ` · ${g.toLowerCase()} ${ils(r.byGroup[g])}`));
+  const start = Math.max(0, rows.findIndex((r) => r.month === o.selected));
+  let at = start;
+  show(rows[start]);
+  addScrub(svg, {
+    xs: rows.map((r) => x(r.month)! + bw / 2), top: m.t - 8, bottom: H - m.b, start,
+    show: (i) => { if (i !== null) at = i; show(rows[i ?? start]); },
+  });
+  svg.classed('mb', true)
+    .on('click', () => o.onPick(rows[at].month))
+    .on('keydown.pick', (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); o.onPick(rows[at].month); } });
+  return h('div', {}, readout, svg.node()!);
+}
+
+/** "Installments ahead": what plans still take in each of the next 12 months. Values are labelled where they step. */
+export function installmentSteps(ahead: { month: string; total: number }[], w: number): SVGSVGElement {
+  const H = 116, m = { t: 20, r: 2, b: 20, l: 2 };
+  const x = d3.scaleBand<string>().domain(ahead.map((a) => a.month)).range([m.l, w - m.r]).padding(0.2);
+  const y = d3.scaleLinear().domain([0, Math.max(1, d3.max(ahead, (a) => a.total) ?? 1)]).range([H - m.b, m.t]);
+  const steps = ahead.filter((a, i) => a.total > 0 && (i === 0 || a.total !== ahead[i - 1].total));
+  const end = ahead.find((a) => a.total === 0);
+  const label = 'Installments ahead: ' + steps.map((a) => `${ils(a.total)} from ${shortMY(a.month)}`).join(', ')
+    + (end ? `; nothing from ${shortMY(end.month)}` : '');
+  const svg = base(w, H, label);
+  svg.append('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--line)');
+  svg.append('g').selectAll('rect').data(ahead.filter((a) => a.total > 0)).join('rect')
+    .attr('x', (a) => x(a.month)!).attr('width', x.bandwidth()).attr('y', (a) => y(a.total)).attr('height', (a) => y(0) - y(a.total))
+    .attr('rx', 2).style('fill', 'var(--violet)');
+  let lastX = -Infinity;
+  for (const a of steps) {
+    const cx = x(a.month)! + x.bandwidth() / 2;
+    if (cx - lastX < 40) continue;
+    lastX = cx;
+    svg.append('text').attr('class', 'anno').attr('text-anchor', cx < 24 ? 'start' : 'middle')
+      .attr('x', cx < 24 ? x(a.month)! : cx).attr('y', y(a.total) - 6).text(ils(a.total));
+  }
+  svg.append('g').attr('class', 'axis').selectAll('text').data(ahead.filter((_, i) => i % 3 === 0)).join('text')
+    .attr('x', (a) => x(a.month)! + x.bandwidth() / 2).attr('y', H - 4).attr('text-anchor', 'middle')
+    .text((a) => (a.month.endsWith('-01') ? monthYear(monthDate(a.month)) : shortMonth(monthDate(a.month))));
   return svg.node()!;
 }
