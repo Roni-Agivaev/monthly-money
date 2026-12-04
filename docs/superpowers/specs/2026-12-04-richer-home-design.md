@@ -141,7 +141,7 @@ create table public.ratings (
 
 - **Loading:** both tables load with transactions. `State` gains `targets: {month_from, amount}[]` and `ratings: Map<string, boolean>`.
 - **Saving:** writes are upserts, and clearing a rating is a delete.
-- **Delete all data:** the Settings action that deletes all data also deletes targets and ratings.
+- **Deleting:** there is no "delete all data" action in Settings today. Both tables cascade when the account is deleted.
 - **Transactions filters:** two new filters join the existing filter state: `maxAmount: number | null` and `weekday: number | null`. Both show as removable chips, both are applied in `filterTransactions`, and both are cleared by the same drill-reset as the others.
 
 ## Errors and edge cases
