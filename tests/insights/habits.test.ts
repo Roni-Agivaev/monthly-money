@@ -57,6 +57,14 @@ describe('weekdays', () => {
     expect(w.days[0]).toEqual({ weekday: 0, total: 150, days: 5, avg: 30 });
     expect(w.busiest?.weekday).toBe(w.days.reduce((b, r) => (r.avg > b.avg ? r : b)).weekday);
   });
+  it('leaves out big one-offs and installments, which say nothing about a weekly habit', () => {
+    const rows = [
+      ...nov(),
+      tx({ date: d(1), merchant: 'TV', category: 'Electronics', amount_ils: 2400 }),
+      tx({ date: d(8), merchant: 'Store', category: 'Home', amount_ils: 300, tx_type: 'תשלומים', notes: 'תשלום 2 מתוך 6' }),
+    ];
+    expect(weekdays(prepMonth(rows, none, '2026-11')).days[0]).toEqual({ weekday: 0, total: 150, days: 5, avg: 30 });
+  });
   it('counts only days up to the last posted day of a partial latest month', () => {
     const w = weekdays(prepMonth([tx({ date: d(10), merchant: 'A', category: EAT, amount_ils: 70 })], none, '2026-11'));
     expect(w.days.reduce((s, r) => s + r.days, 0)).toBe(10);

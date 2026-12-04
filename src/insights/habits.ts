@@ -1,6 +1,10 @@
 import type { MerchantRules, Transaction } from '../types';
 import { daysInMonth, posted, purchases, round2, round4, sumAmt, sumBy, toRows, type MonthData, type Row } from './prep';
+import { isInstallment } from './recurring';
 import { freshness, monthTotals } from './stats';
+
+/** Purchases at or above this are one-offs, not part of a weekly rhythm. */
+export const BIG_ONE_OFF = 1000;
 
 export interface Habit { merchant: string; visits: number; total: number; avg: number; yearly: number; saving: number; per: 'week' | 'month' }
 export interface Small { count: number; total: number; share: number; top: { merchant: string; total: number; count: number }[] }
@@ -10,7 +14,7 @@ export interface WeekBucket { label: string; perDay: number }
 /** Optional-group places visited 3+ times this month, as yearly costs with a "one visit fewer" saving. */
 export function habits(md: MonthData, n = 4): Habit[] {
   const by = new Map<string, Row[]>();
-  for (const r of purchases(md.rows)) if (r.group === 'Optional') by.set(r.merchant, [...(by.get(r.merchant) ?? []), r]);
+  for (const r of purchases(md.rows)) if (r.group === 'Optional' && !isInstallment(r)) by.set(r.merchant, [...(by.get(r.merchant) ?? []), r]);
   return [...by]
     .filter(([, rs]) => rs.length >= 3)
     .map(([merchant, rs]): Habit => {
@@ -38,14 +42,15 @@ export function smallPurchases(md: MonthData, limit = 50): Small {
 
 export const weekdayOf = (iso: string): number => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
-/** Purchases per weekday (0 = Sunday), averaged over that weekday's days so far this month. */
+/** Everyday purchases per weekday (0 = Sunday), averaged over that weekday's days so far this month; one-offs and installments left out. */
 export function weekdays(md: MonthData): { days: WeekdayRow[]; busiest: WeekdayRow | null } {
   const rows: WeekdayRow[] = Array.from({ length: 7 }, (_, weekday) => ({ weekday, total: 0, days: 0, avg: 0 }));
   if (!md.month) return { days: rows, busiest: null };
   const fr = freshness(md);
   const end = fr.partial ? fr.lastDay : daysInMonth(md.month);
   for (let d = 1; d <= end; d++) rows[weekdayOf(`${md.month}-${String(d).padStart(2, '0')}`)].days++;
-  for (const r of purchases(md.rows)) if (Number(r.date.slice(8)) <= end) rows[weekdayOf(r.date)].total += r.amt;
+  const everyday = purchases(md.rows).filter((r) => r.amt < BIG_ONE_OFF && !isInstallment(r));
+  for (const r of everyday) if (Number(r.date.slice(8)) <= end) rows[weekdayOf(r.date)].total += r.amt;
   for (const r of rows) { r.total = round2(r.total); r.avg = r.days ? round2(r.total / r.days) : 0; }
   const busiest = rows.reduce<WeekdayRow | null>((b, r) => (r.total > 0 && (!b || r.avg > b.avg) ? r : b), null);
   return { days: rows, busiest };
