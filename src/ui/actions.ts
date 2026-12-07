@@ -1,4 +1,7 @@
-import { fetchMerchantRules, fetchRatings, fetchTargets, fetchTransactions, setMerchantRule, setRatingDb, upsertTarget } from '../data/supabase';
+import {
+  fetchMerchantRules, fetchPlans, fetchRatings, fetchTargets, fetchTransactions, setMerchantRule, setRatingDb, upsertPlan, upsertTarget,
+} from '../data/supabase';
+import type { SavedPlan } from '../insights/plan';
 import { getEpoch, getState, setState } from './store';
 
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
@@ -7,9 +10,10 @@ export async function reload(): Promise<void> {
   const epoch = getEpoch();
   setState({ loading: true, error: null });
   try {
-    const [tx, rules, targets, ratings] = await Promise.all([fetchTransactions(), fetchMerchantRules(), fetchTargets(), fetchRatings()]);
+    const [tx, rules, targets, ratings, plans] = await Promise.all([
+      fetchTransactions(), fetchMerchantRules(), fetchTargets(), fetchRatings(), fetchPlans()]);
     if (epoch !== getEpoch()) return;
-    setState({ tx, rules, targets, ratings, loading: false });
+    setState({ tx, rules, targets, ratings, plans, loading: false });
   } catch (e) {
     if (epoch !== getEpoch()) return;
     setState({ loading: false, error: `Couldn't load your transactions: ${errorText(e)}` });
@@ -48,4 +52,17 @@ export async function rate(txId: string, worth: boolean | null): Promise<void> {
     if (epoch === getEpoch()) setState({ ratings: before });
     throw e;
   }
+}
+
+/** Saves next month's plan and makes its total that month's target. */
+export async function savePlan(plan: SavedPlan): Promise<void> {
+  const epoch = getEpoch();
+  await upsertPlan(plan);
+  await upsertTarget(plan.month, plan.total);
+  if (epoch !== getEpoch()) return;
+  const s = getState();
+  setState({
+    plans: [...s.plans.filter((p) => p.month !== plan.month), plan],
+    targets: [...s.targets.filter((t) => t.month_from !== plan.month), { month_from: plan.month, amount: plan.total }],
+  });
 }

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import type { PlanExtra, PlanPot, SavedPlan } from '../insights/plan';
 import type { Target } from '../insights/target';
 import type { MerchantRules, Transaction } from '../types';
 import { AuthExpiredError, isAuthFailure, sessionError } from './authError';
@@ -117,5 +118,24 @@ export async function setRatingDb(tx_id: string, worth: boolean | null): Promise
   const { error, status } = worth === null
     ? await supabase.from('ratings').delete().eq('tx_id', tx_id)
     : await supabase.from('ratings').upsert({ user_id, tx_id, worth, updated_at: new Date().toISOString() }, { onConflict: 'user_id,tx_id' });
+  check(error, status);
+}
+
+export async function fetchPlans(): Promise<SavedPlan[]> {
+  const { data, error, status } = await supabase.from('plans').select('month,pots,extras,buffer,total').order('month');
+  check(error, status);
+  return (data ?? []).map((r) => ({
+    month: r.month as string,
+    pots: (r.pots as PlanPot[]).map((p) => ({ category: p.category, cap: Number(p.cap) })),
+    extras: (r.extras as PlanExtra[]).map((e) => ({ name: e.name, amount: Number(e.amount) })),
+    buffer: Number(r.buffer),
+    total: Number(r.total),
+  }));
+}
+
+export async function upsertPlan(plan: SavedPlan): Promise<void> {
+  const user_id = await userId();
+  const { error, status } = await supabase.from('plans')
+    .upsert({ user_id, ...plan, updated_at: new Date().toISOString() }, { onConflict: 'user_id,month' });
   check(error, status);
 }

@@ -1,7 +1,8 @@
+import type { SavedPlan } from '../insights/plan';
 import type { Target } from '../insights/target';
 import type { MerchantRules, Transaction } from '../types';
 
-export type Tab = 'overview' | 'insights' | 'transactions';
+export type Tab = 'overview' | 'insights' | 'transactions' | 'plan';
 
 export interface State {
   tx: Transaction[];
@@ -17,6 +18,7 @@ export interface State {
   query: string;
   sort: 'date' | 'amount';
   targets: Target[];
+  plans: SavedPlan[];
   ratings: Map<string, boolean>; // transaction id → worth it?
   loading: boolean;
   error: string | null;
@@ -25,7 +27,7 @@ export interface State {
 const initial = (): State => ({
   tx: [], rules: new Map(), month: null, tab: 'overview', category: null, card: null,
   day: null, merchant: null, maxAmount: null, weekday: null, query: '', sort: 'date',
-  targets: [], ratings: new Map(), loading: false, error: null,
+  targets: [], plans: [], ratings: new Map(), loading: false, error: null,
 });
 
 let state = initial();

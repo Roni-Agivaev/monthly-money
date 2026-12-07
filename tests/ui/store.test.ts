@@ -45,6 +45,7 @@ describe('home page state', () => {
     resetState();
     const s = getState();
     expect(s.targets).toEqual([]);
+    expect(s.plans).toEqual([]);
     expect(s.ratings.size).toBe(0);
     expect(s.maxAmount).toBeNull();
     expect(s.weekday).toBeNull();

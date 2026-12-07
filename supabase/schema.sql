@@ -72,3 +72,23 @@ create policy "own ratings" on public.ratings
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
+-- Next month plans: pots, extras and buffer; the total is also saved as that month's target.
+create table if not exists public.plans (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  month text not null check (month ~ '^\d{4}-\d{2}$'),
+  pots jsonb not null default '[]',
+  extras jsonb not null default '[]',
+  buffer numeric not null default 0 check (buffer >= 0),
+  total numeric not null check (total > 0),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, month)
+);
+
+alter table public.plans enable row level security;
+
+drop policy if exists "own plans" on public.plans;
+create policy "own plans" on public.plans
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));

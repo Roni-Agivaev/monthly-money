@@ -8,21 +8,22 @@ type View = (s: State, md: MonthData) => HTMLElement;
 
 const placeholder = (name: string): View => () => h('section', { class: 'card' }, h('h2', {}, name), h('p', { class: 'muted' }, 'Coming soon.'));
 
-/** Tasks 11–13 replace these entries with the real views. */
+/** main.ts replaces these entries with the real views. */
 export const VIEWS: Record<Tab, View> = {
   overview: placeholder('Overview'),
   insights: placeholder('Insights'),
   transactions: placeholder('Transactions'),
+  plan: placeholder('Plan'),
 };
 
-/** Set by Task 10 (import) and Task 13 (settings). */
+/** Set by main.ts: the import flow and the settings sheet. */
 export const hooks = {
   startImport: (_file: File): void => {},
   openSettings: (): void => {},
 };
 
 const TEXT_TYPES = new Set(['search', 'text', 'email']);
-const TABS: [Tab, string][] = [['overview', 'Overview'], ['insights', 'Insights'], ['transactions', 'Transactions']];
+const TABS: [Tab, string][] = [['overview', 'Overview'], ['insights', 'Insights'], ['transactions', 'Transactions'], ['plan', 'Plan']];
 
 function monthPicker(md: MonthData): HTMLElement | null {
   if (!md.months.length || !md.month) return null;
