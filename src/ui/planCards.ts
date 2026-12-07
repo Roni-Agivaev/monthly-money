@@ -38,6 +38,7 @@ export function planReviewCard(st: State, md: MonthData, partial: boolean): HTML
         h('span', { class: `pot-track${over ? ' over' : ''}`, role: 'img', 'aria-label': `${p.category}: ${ils(p.spent)} of a ${ils(p.cap)} cap${over ? ', over' : ''}` },
           h('span', { class: 'pot-fill', style: `width:${(share * 100).toFixed(1)}%` })));
     })) : null,
-    r.extras.length ? h('p', { class: 'muted small' }, 'Extras you planned: ',
-      ...r.extras.flatMap((e, i) => [i ? ', ' : '', h('bdi', {}, e.name), ` ${ils(e.amount)}`]), '.') : null);
+    r.extras.length ? h('ul', { class: 'review-extras muted small' }, ...r.extras.map((e) => h('li', {},
+      'Extra: ', h('bdi', {}, e.name), ` ${ils(e.amount)}`,
+      e.category && e.spent !== null ? h('span', {}, ' · ', h('bdi', {}, e.category), ` so far ${ils(e.spent)}`) : null))) : null);
 }

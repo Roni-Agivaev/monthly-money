@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { translateCategory } from '../domain/categories';
 import type { PlanExtra, PlanPot, SavedPlan } from '../insights/plan';
 import type { Target } from '../insights/target';
 import type { MerchantRules, Transaction } from '../types';
@@ -30,8 +31,15 @@ async function userId(): Promise<string> {
   return data.session.user.id;
 }
 
+/** Rows saved before a category got its English name still carry the Hebrew one: translate on the way in. */
+const categoryOf = (r: Record<string, unknown>): string => {
+  const category = r.category as string;
+  return /[֐-׿]/.test(category) ? translateCategory(r.category_he as string) ?? category : category;
+};
+
 const fromDb = (r: Record<string, unknown>): Transaction => ({
   ...(r as unknown as Transaction),
+  category: categoryOf(r),
   amount_ils: r.amount_ils === null ? null : Number(r.amount_ils),
   original_amount: Number(r.original_amount),
 });
@@ -122,14 +130,15 @@ export async function setRatingDb(tx_id: string, worth: boolean | null): Promise
 }
 
 export async function fetchPlans(): Promise<SavedPlan[]> {
-  const { data, error, status } = await supabase.from('plans').select('month,pots,extras,buffer,total').order('month');
+  const { data, error, status } = await supabase.from('plans').select('month,pots,extras,buffer,total,forecast').order('month');
   check(error, status);
   return (data ?? []).map((r) => ({
     month: r.month as string,
     pots: (r.pots as PlanPot[]).map((p) => ({ category: p.category, cap: Number(p.cap) })),
-    extras: (r.extras as PlanExtra[]).map((e) => ({ name: e.name, amount: Number(e.amount) })),
+    extras: (r.extras as PlanExtra[]).map((e) => ({ name: e.name, amount: Number(e.amount), ...(e.category ? { category: e.category } : {}) })),
     buffer: Number(r.buffer),
     total: Number(r.total),
+    forecast: r.forecast === null ? null : Number(r.forecast),
   }));
 }
 

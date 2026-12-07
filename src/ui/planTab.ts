@@ -2,7 +2,7 @@ import './plan.css';
 import { forecast, MAX_POTS, planTotal, suggestCap, type Forecast, type PlanExtra, type SavedPlan } from '../insights/plan';
 import type { MonthData } from '../insights/prep';
 import { ils, monthLabel } from '../lib/format';
-import { errorText, savePlan } from './actions';
+import { errorText, savePlan, toggleSubscription } from './actions';
 import { h } from './dom';
 import { close } from './icons';
 import { setState, type State } from './store';
@@ -21,6 +21,10 @@ interface Draft {
   extraError: string;
   newName: string; // the add-extra fields, kept across redraws
   newAmount: string;
+  newCategory: string;
+  bufferTouched: boolean; // until you type one, an unsaved buffer follows the suggestion
+  unfixed: string | null; // the merchant just taken out of fixed costs, for the undo line
+  fixedError: string;
 }
 
 /** Survives re-renders; reset when the planned month changes. */
@@ -35,7 +39,7 @@ function fromSaved(month: string, saved: SavedPlan | undefined, f: Forecast): Dr
     pots: new Map(saved?.pots.map((p) => [p.category, p.cap]) ?? []),
     extras: saved ? saved.extras.map((e) => ({ ...e })) : [],
     buffer: saved ? saved.buffer : f.buffer,
-    invalid: new Set(), note: '', error: '', extraError: '', newName: '', newAmount: '',
+    invalid: new Set(), note: '', error: '', extraError: '', newName: '', newAmount: '', newCategory: '', bufferTouched: !!saved, unfixed: null, fixedError: '',
   };
 }
 
@@ -74,11 +78,12 @@ function amountField(id: string, label: string, value: number, onValue: (v: numb
 }
 
 export function renderPlan(st: State, _md: MonthData): HTMLElement {
-  const f = forecast(st.tx, st.rules);
+  const f = forecast(st.tx, st.rules, st.plans);
   if (!f) return h('section', { class: 'card' }, h('h2', {}, 'Plan next month'), h('p', { class: 'muted' }, 'Add an export first.'));
   const saved = st.plans.find((p) => p.month === f.month);
   if (!draft || draft.month !== f.month) draft = fromSaved(f.month, saved, f);
   const d = draft;
+  if (!d.bufferTouched) d.buffer = f.buffer;
   const month = nameOf(f.month);
 
   // Total bar: updated in place while typing.
@@ -101,28 +106,47 @@ export function renderPlan(st: State, _md: MonthData): HTMLElement {
     saveBtn.disabled = true;
     d.error = '';
     try {
-      await savePlan({ month: f.month, ...input(d), total });
+      await savePlan({ month: f.month, ...input(d), total, forecast: f.total });
     } catch (e) {
       d.error = `Couldn't save the plan. ${errorText(e)}`;
       setState({});
     }
   });
 
-  // Fixed costs
+  // Fixed costs. "Not monthly" marks the merchant as not a subscription, everywhere in the app.
+  const setMonthly = async (merchant: string, value: false | null) => {
+    d.fixedError = '';
+    try {
+      await toggleSubscription(merchant, value);
+      d.unfixed = value === false ? merchant : null;
+    } catch (e) {
+      d.fixedError = `Couldn't change ${merchant}. ${errorText(e)}`;
+    }
+    setState({});
+  };
   const fixed = h('section', { class: 'card', id: 'plan-fixed' },
     h('div', { class: 'plan-head' }, h('h2', {}, 'Fixed costs'), h('b', { class: 'num' }, ils(f.fixedTotal))),
+    h('p', { class: 'muted' }, 'Bills and subscriptions charged at about the same amount each month, and installments still running.'),
     f.fixed.length
-      ? h('ul', { class: 'plan-list' }, ...f.fixed.map((l) => h('li', {},
+      ? h('ul', { class: 'plan-list' }, ...f.fixed.map((l, i) => h('li', {},
         h('span', { class: 'plan-what' }, h('bdi', { class: 'plan-name' }, l.label), h('span', { class: 'muted small' }, l.note ? `${KIND[l.kind]} · ${l.note}` : KIND[l.kind])),
-        h('span', { class: 'num' }, ils(l.amount)))))
-      : h('p', { class: 'muted' }, 'No bills, subscriptions or installments found.'));
+        h('span', { class: 'plan-ctl' },
+          l.kind === 'Installment' ? null : h('button', {
+            type: 'button', id: `unfix-${i}`, class: 'btn pot-toggle', 'aria-label': `${l.label} is not monthly`,
+            onclick: () => setMonthly(l.label, false),
+          }, 'Not monthly'),
+          h('span', { class: 'num' }, ils(l.amount))))))
+      : h('p', { class: 'muted' }, 'No bills, subscriptions or installments found.'),
+    d.unfixed ? h('p', { class: 'plan-note', role: 'status' }, h('bdi', {}, d.unfixed), ' now counts as ordinary spending. ',
+      h('button', { type: 'button', id: 'unfix-undo', class: 'btn pot-toggle', onclick: () => setMonthly(d.unfixed!, null) }, 'Undo')) : null,
+    d.fixedError ? h('p', { class: 'error', role: 'alert' }, d.fixedError) : null);
 
   // Everyday
   const planned = planTotal(f, input(d)).everyday;
   const potCount = d.pots.size;
   const everyday = h('section', { class: 'card', id: 'plan-everyday' },
-    h('div', { class: 'plan-head' }, h('h2', {}, 'Everyday spending')),
-    h('p', { class: 'muted' }, `Your usual month by category, without bills, installments and one-offs. Make up to ${MAX_POTS} of the optional ones a pot with a cap.`),
+    h('div', { class: 'plan-head' }, h('h2', {}, 'Every month'), h('b', { class: 'num' }, ils(planned.reduce((s, l) => s + l.planned, 0)))),
+    h('p', { class: 'muted' }, `What you spend on every month, by category, with recent months counting more. Make up to ${MAX_POTS} of the optional ones a pot with a cap.`),
     h('ul', { class: 'plan-list' }, ...planned.map((l, i) => {
       const canPot = l.group === 'Optional';
       const toggle = canPot ? h('button', {
@@ -137,7 +161,8 @@ export function renderPlan(st: State, _md: MonthData): HTMLElement {
       }, l.pot ? 'Pot' : 'Make it a pot') : null;
       return h('li', { class: l.pot ? 'is-pot' : '' },
         h('span', { class: 'plan-what' }, h('bdi', { class: 'plan-name' }, l.category),
-          h('span', { class: 'muted small num' }, l.usual ? `usual ${ils(l.usual)}` : 'not in your usual month')),
+          h('span', { class: 'muted small plan-sub' }, l.usual ? `usual ${ils(l.usual)}` : 'not in your usual month',
+            l.top.length ? h('bdi', {}, ` · mostly ${l.top.join(', ')}`) : null)),
         h('span', { class: 'plan-ctl' },
           toggle,
           l.pot
@@ -151,6 +176,12 @@ export function renderPlan(st: State, _md: MonthData): HTMLElement {
     id: 'extra-name', class: 'field', type: 'text', maxlength: NAME_MAX, placeholder: 'e.g. Gift', 'aria-label': 'What is it?',
     value: d.newName, oninput: (e: Event) => { d.newName = (e.target as HTMLInputElement).value; },
   });
+  const categories = [...new Set(st.tx.map((t) => t.category))].sort((a, b) => a.localeCompare(b));
+  const tagIn = h('select', {
+    id: 'extra-tag', class: 'select', 'aria-label': 'Category',
+    onchange: (e: Event) => { d.newCategory = (e.target as HTMLSelectElement).value; },
+  }, h('option', { value: '', disabled: true, ...(d.newCategory ? {} : { selected: true }) }, 'Category'),
+    ...categories.map((c) => h('option', { value: c, ...(c === d.newCategory ? { selected: true } : {}) }, c)));
   const amtIn = h('input', {
     id: 'extra-amount', class: 'field num plan-amt', type: 'text', inputmode: 'numeric', placeholder: '₪', 'aria-label': 'How much?',
     value: d.newAmount, oninput: (e: Event) => { d.newAmount = (e.target as HTMLInputElement).value; },
@@ -160,7 +191,7 @@ export function renderPlan(st: State, _md: MonthData): HTMLElement {
       d.extras.length ? h('b', { class: 'num' }, ils(d.extras.reduce((s, e) => s + e.amount, 0))) : null),
     h('p', { class: 'muted' }, `Anything you already know is coming in ${month}: a gift, a car service, a trip.`),
     d.extras.length ? h('ul', { class: 'plan-list' }, ...d.extras.map((e, i) => h('li', {},
-      h('bdi', { class: 'plan-name' }, e.name),
+      h('span', { class: 'plan-what' }, h('bdi', { class: 'plan-name' }, e.name), e.category ? h('span', { class: 'muted small' }, e.category) : null),
       h('span', { class: 'plan-ctl' }, h('span', { class: 'num' }, ils(e.amount)),
         h('button', {
           type: 'button', id: `extra-rm-${i}`, class: 'icon-btn', 'aria-label': `Remove ${e.name}`,
@@ -173,21 +204,37 @@ export function renderPlan(st: State, _md: MonthData): HTMLElement {
         const name = nameIn.value.trim();
         const amount = amountOf(amtIn.value);
         if (!name) d.extraError = 'Give it a short name.';
+        else if (!d.newCategory) d.extraError = 'Pick a category, so the review can check it.';
         else if (amount === null || amount === 0) d.extraError = 'Add an amount in whole shekels.';
-        else { d.extras.push({ name: name.slice(0, NAME_MAX), amount }); d.extraError = ''; d.newName = ''; d.newAmount = ''; }
+        else { d.extras.push({ name: name.slice(0, NAME_MAX), amount, category: d.newCategory }); d.extraError = ''; d.newName = ''; d.newAmount = ''; d.newCategory = ''; }
         setState({});
         if (!d.extraError) document.getElementById('extra-name')?.focus();
       },
-    }, nameIn, amtIn, h('button', { type: 'submit', id: 'extra-add', class: 'btn' }, 'Add')),
+    }, nameIn, tagIn, amtIn, h('button', { type: 'submit', id: 'extra-add', class: 'btn' }, 'Add')),
     d.extraError ? h('p', { class: 'error', role: 'alert' }, d.extraError) : null);
 
-  // The unexpected
-  const unexpected = h('section', { class: 'card', id: 'plan-buffer' },
-    h('div', { class: 'plan-head' }, h('h2', {}, 'The unexpected'),
-      amountField('plan-buffer-input', 'Buffer for the unexpected', d.buffer, (v) => { d.buffer = v; }, refresh)),
-    h('p', { class: 'muted' }, f.buffer
-      ? `You average ${ils(f.buffer)} a month on one-offs of ${ils(f.oneOffThreshold)} or more. Most plans forget these.`
-      : 'No big one-offs in your recent months. A small buffer still helps.'));
+  // Now and then: irregular categories, big one-offs, and what past plans taught.
+  const parts = [
+    ...f.occasional.map((o) => h('li', {},
+      h('span', { class: 'plan-what' }, h('bdi', { class: 'plan-name' }, o.category),
+        h('span', { class: 'muted small plan-sub' }, `${o.months} of ${f.basedOn.length} months`, o.top.length ? h('bdi', {}, ` · mostly ${o.top.join(', ')}`) : null)),
+      h('span', { class: 'num' }, `${ils(o.monthly)}/mo`))),
+    f.oneOffMonthly ? h('li', {},
+      h('span', { class: 'plan-what' }, h('span', { class: 'plan-name' }, 'Big one-offs'),
+        h('span', { class: 'muted small' }, `single buys of ${ils(f.oneOffThreshold)} or more`)),
+      h('span', { class: 'num' }, `${ils(f.oneOffMonthly)}/mo`)) : null,
+    f.learned.raise ? h('li', {},
+      h('span', { class: 'plan-what' }, h('span', { class: 'plan-name' }, 'Learned from your plans'),
+        h('span', { class: 'muted small' }, `you spent about this much more than forecast`)),
+      h('span', { class: 'num' }, `+${ils(f.learned.raise)}`)) : null,
+  ].filter((x): x is HTMLLIElement => x !== null);
+  const nowAndThen = h('section', { class: 'card', id: 'plan-buffer' },
+    h('div', { class: 'plan-head' }, h('h2', {}, 'Now and then'),
+      amountField('plan-buffer-input', 'Now and then', d.buffer, (v) => { d.buffer = v; d.bufferTouched = true; }, refresh)),
+    h('p', { class: 'muted' }, parts.length
+      ? `Spending that comes some months and not others. Most plans forget it. Suggested: ${ils(f.buffer)}.`
+      : 'Nothing irregular in your recent months. A small buffer still helps.'),
+    parts.length ? h('ul', { class: 'plan-list' }, ...parts) : null);
 
   const bar = h('div', { class: 'plan-bar' },
     h('div', { class: 'plan-sum' },
@@ -200,9 +247,14 @@ export function renderPlan(st: State, _md: MonthData): HTMLElement {
   const based = f.basedOn.length === 1
     ? `Built from ${monthLabel(f.basedOn[0])} only — it gets sharper as you add months.`
     : `Built from your last ${f.basedOn.length} months. Adjust anything, then save.`;
+  const { checked, accuracy } = f.learned;
+  const learnedLine = accuracy !== null
+    ? `Your last ${checked.length} forecasts were off by ${accuracy}% on average. Each finished month sharpens the next.`
+    : checked.length ? `Checked against your ${nameOf(checked[0].month)} plan. Each finished month sharpens the next.`
+      : 'Each month you plan and finish teaches the next forecast.';
   const view = h('div', { class: 'plan' },
-    h('header', { class: 'plan-intro' }, h('h1', {}, `Plan ${monthLabel(f.month)}`), h('p', { class: 'muted' }, based)),
-    fixed, everyday, extras, unexpected, bar);
+    h('header', { class: 'plan-intro' }, h('h1', {}, `Plan ${monthLabel(f.month)}`), h('p', { class: 'muted' }, based), h('p', { class: 'muted small' }, learnedLine)),
+    fixed, everyday, extras, nowAndThen, bar);
   refresh();
   return view;
 }

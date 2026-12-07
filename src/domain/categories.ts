@@ -12,6 +12,9 @@ export const CATEGORY_TABLE: Readonly<Record<string, string>> = {
   'ביטוח': 'Insurance',
   'קוסמטיקה וטיפוח': 'Personal care',
   'טיפוח ויופי': 'Personal care',
+  'טיסות ותיירות': 'Flights & travel',
+  'עירייה וממשלה': 'Government & municipality',
+  'העברת כספים': 'Money transfers',
   'שונות': 'Other',
 };
 
@@ -22,6 +25,7 @@ export const ESSENTIALS: readonly string[] = [
   'Health & pharmacy',
   'Insurance',
   'Personal care',
+  'Government & municipality',
 ];
 
 export function translateCategory(he: string): string | null {

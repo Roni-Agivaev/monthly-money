@@ -85,6 +85,9 @@ create table if not exists public.plans (
   primary key (user_id, month)
 );
 
+-- What the app predicted when the plan was saved, so later forecasts learn from the miss.
+alter table public.plans add column if not exists forecast numeric check (forecast >= 0);
+
 alter table public.plans enable row level security;
 
 drop policy if exists "own plans" on public.plans;

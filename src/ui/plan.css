@@ -18,9 +18,14 @@
 .pot-toggle { padding: 7px 12px; }
 .pot-toggle[aria-pressed="true"] { background: var(--tint-violet); font-weight: 600; }
 .plan-note { margin: 8px 0 0; color: var(--gold-text); }
-.extra-add { display: flex; gap: 8px; margin-top: 10px; }
-.extra-add .field:first-child { flex: 1 1 auto; min-width: 0; }
-.extra-add .btn { flex: none; }
+.extra-add { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 10px; }
+.extra-add #extra-name { grid-column: 1 / -1; }
+@media (min-width: 560px) {
+  .extra-add { grid-template-columns: minmax(0, 1fr) minmax(0, 12rem) auto auto; }
+  .extra-add #extra-name { grid-column: auto; }
+}
+.plan-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-note .btn { margin-left: 4px; min-height: 36px; }
 
 /* Sticky total, above the bottom tabs on phones */
 .plan-bar { position: sticky; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 4;
@@ -46,3 +51,4 @@
 .pot-track { display: block; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--violet) 14%, transparent); overflow: hidden; }
 .pot-fill { display: block; height: 100%; border-radius: 4px; background: var(--violet); }
 .pot-track.over .pot-fill { background: var(--bad); }
+.review-extras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
