@@ -6,6 +6,7 @@ import { hooks, mountApp, VIEWS } from './ui/shell';
 import { renderOverview } from './ui/overview';
 import { renderInsights } from './ui/insightsTab';
 import { renderTransactions } from './ui/transactionsTab';
+import { renderPlan } from './ui/planTab';
 import { openSettings } from './ui/settings';
 import { renderSignIn } from './ui/signIn';
 import { resetState } from './ui/store';
@@ -15,6 +16,7 @@ hooks.startImport = (file) => { void startImport(file); };
 VIEWS.overview = renderOverview;
 VIEWS.insights = renderInsights;
 VIEWS.transactions = renderTransactions;
+VIEWS.plan = renderPlan;
 hooks.openSettings = openSettings;
 
 const root = document.getElementById('app')!;

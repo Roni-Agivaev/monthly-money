@@ -12,6 +12,7 @@ import { GROUP_COLOR, paceChart, ringChart } from './charts';
 import { bdiList, chartSlot, h } from './dom';
 import { arrowDown, arrowUp, info, trophy } from './icons';
 import { habitsCard, smallCard, weekdaysCard } from './habitCards';
+import { freshStartCard, planReviewCard } from './planCards';
 import { setState, type State } from './store';
 import { targetCard } from './targetCard';
 import { worthCard } from './worthCard';
@@ -185,7 +186,8 @@ export function renderOverview(st: State, md: MonthData): HTMLElement {
       : h('p', { class: 'muted' }, 'Nothing stands out this month.'));
 
   const extras = [worthCard(st, md), habitsCard(md), smallCard(md), weekdaysCard(st, md)].filter((c): c is HTMLElement => c !== null);
-  return h('div', { class: 'overview' }, hero, recordRow, targetCard(st, month, s.total, fresh),
+  return h('div', { class: 'overview' }, freshStartCard(st, md, fresh.partial), hero, recordRow, targetCard(st, month, s.total, fresh),
+    planReviewCard(st, md, fresh.partial),
     h('div', { class: 'ov-cols' }, paceCard, splitCard), pending, cutSection,
     extras.length ? h('div', { class: 'home-cols' }, ...extras) : null);
 }
